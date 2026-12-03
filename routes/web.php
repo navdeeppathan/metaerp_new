@@ -54,6 +54,8 @@ Route::middleware('auth')->group(function () {
     Route::middleware('permission:CONTRACT,READ')->group(function () {
         Route::get('/contracts', [WebContractController::class, 'board'])->name('contracts.index');
         Route::get('/contracts/models/{boardId?}', [WebContractController::class, 'board'])->name('contracts.board');
+        Route::get('/contracts/association-candidates/{productId}', [WebContractController::class, 'contractsForAssociation'])->name('contracts.association-candidates');
+        Route::get('/contracts/pending-priority/{contractId}/{productId}', [WebContractController::class, 'pendingPriorityContracts'])->name('contracts.pending-priority');
         Route::get('/contracts/{id}/modal', [WebContractController::class, 'cardModal'])->name('contracts.modal');
         Route::get('/contracts/{id}', [WebContractController::class, 'show'])->name('contracts.show');
         Route::get('/findContracts/{id}', [WebContractController::class, 'show']);

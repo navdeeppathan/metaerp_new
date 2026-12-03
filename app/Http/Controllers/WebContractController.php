@@ -30,6 +30,8 @@ use App\Services\DocumentTemplateService;
 use App\Services\AuditLogService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class WebContractController extends Controller
 {
@@ -149,98 +151,368 @@ class WebContractController extends Controller
 
         $invoiceDiff = $this->docService->getInvoiceDifference($contract);
 
+        $associationCandidatesByProduct = [];
+        if ($contract->type === 'SELL' && $contract->sale && $contract->sale->products) {
+            foreach ($contract->sale->products as $dp) {
+                if ($dp->product_id && !isset($associationCandidatesByProduct[$dp->product_id])) {
+                    $associationCandidatesByProduct[$dp->product_id] = $this->getAssociationCandidatesForProduct((int) $dp->product_id);
+                }
+            }
+        }
+
         return view('contracts.partials.card-modal', compact(
             'contract', 'stages', 'templates', 'companies', 'contacts', 
             'products', 'currencies', 'packTypes', 'paymentTypes', 'paymentTerms', 
-            'countries', 'activities', 'users', 'invoiceDiff'
+            'countries', 'activities', 'users', 'invoiceDiff', 'associationCandidatesByProduct'
         ));
+    }
+
+    private function getAssociationCandidatesForProduct(int $productId): array
+    {
+        $contracts = Contract::with(['purchase.contact', 'purchase.metaCompany', 'purchase.products'])
+            ->where('type', 'BUY')
+            ->where('status', 'OPEN')
+            ->where('active', true)
+            ->whereNotNull('order_code')
+            ->whereHas('stage', function ($q) {
+                $q->where('type', '!=', 'DRAFT');
+            })
+            ->whereHas('purchase.products', function ($q) use ($productId) {
+                $q->where('product_id', $productId);
+            })
+            ->orderByDesc('id')
+            ->get();
+
+        return $contracts->map(function ($c) {
+            return [
+                'id' => $c->id,
+                'orderCode' => $c->order_code ?? $c->orderCode,
+                'purchaseName' => $c->purchase?->contact?->name ?? '',
+                'metaCompanyName' => $c->purchase?->metaCompany?->name ?? '',
+            ];
+        })->values()->all();
+    }
+
+    public function contractsForAssociation($productId)
+    {
+        return response()->json($this->getAssociationCandidatesForProduct((int) $productId));
+    }
+
+    public function pendingPriorityContracts($contractId, $productId)
+    {
+        $cId = (int) $contractId;
+        $pId = (int) $productId;
+
+        $query = Contract::where('status', 'OPEN')
+            ->where('type', 'SELL')
+            ->where('id', '!=', $cId)
+            ->whereHas('sale.products', function ($q) use ($pId) {
+                $q->where('product_id', $pId)
+                  ->whereNull('associated_contract_id');
+            });
+
+        if ($cId > 0) {
+            $query->where('id', '<', $cId);
+        }
+
+        $orderCodes = $query->pluck('order_code')->filter()->values();
+
+        return response()->json($orderCodes);
     }
 
     public function update(Request $request, $id)
     {
-        $contract = Contract::with(['purchase', 'sale'])->findOrFail($id);
+        try {
+            $contract = DB::transaction(function () use ($request, $id) {
+                $contract = Contract::with(['purchase.products', 'sale.products'])->findOrFail($id);
 
-        if ($request->has('dueDate') || $request->has('due_date')) {
-            $rawDate = $request->input('dueDate') ?: $request->input('due_date');
-            $contract->due_date = Contract::normalizeDateValue($rawDate) ?: $contract->due_date;
-        }
-        if ($request->has('type')) {
-            $contract->type = $request->input('type');
-        }
-        if ($request->has('description')) {
-            $contract->description = $request->input('description');
-        }
-        if ($request->has('weight_tolerance') || $request->has('weightTolerance')) {
-            $contract->weight_tolerance = $request->input('weight_tolerance') ?: $request->input('weightTolerance');
-        }
-        if ($request->has('mode_of_transport') || $request->has('modeOfTransport')) {
-            $contract->mode_of_transport = $request->input('mode_of_transport') ?: $request->input('modeOfTransport');
-        }
-        if ($request->has('port_of_loading') || $request->has('portOfLoading')) {
-            $contract->port_of_loading = $request->input('port_of_loading') ?: $request->input('portOfLoading');
-        }
-        if ($request->has('port_of_delivery') || $request->has('portOfDelivery')) {
-            $contract->port_of_delivery = $request->input('port_of_delivery') ?: $request->input('portOfDelivery');
-        }
-        if ($request->has('loading_date') || $request->has('loadingDate')) {
-            $rawLoad = $request->input('loading_date') ?: $request->input('loadingDate');
-            $contract->loading_date = Contract::normalizeDateValue($rawLoad);
-        }
-        if ($request->has('transport_price_agreed') || $request->has('transportPriceAgreed') || $request->has('priceAgreed')) {
-            $contract->transport_price_agreed = $request->input('transport_price_agreed') ?: ($request->input('transportPriceAgreed') ?: $request->input('priceAgreed'));
-        }
-        if ($request->has('transport_notes') || $request->has('transportNotes')) {
-            $contract->transport_notes = $request->input('transport_notes') ?: $request->input('transportNotes');
-        }
-        if ($request->has('transport_special_notes') || $request->has('transportSpecialNotes') || $request->has('special_notes') || $request->has('specialNotes')) {
-            $contract->transport_special_notes = $request->input('transport_special_notes') ?: ($request->input('transportSpecialNotes') ?: ($request->input('special_notes') ?: $request->input('specialNotes')));
-        }
-        $contract->save();
+                if ($request->has('dueDate') || $request->has('due_date')) {
+                    $rawDate = $request->input('dueDate') ?: $request->input('due_date');
+                    $contract->due_date = Contract::normalizeDateValue($rawDate) ?: $contract->due_date;
+                }
+                if ($request->has('type')) {
+                    $contract->type = $request->input('type');
+                }
+                if ($request->has('description')) {
+                    $contract->description = $request->input('description');
+                }
+                if ($request->has('weight_tolerance') || $request->has('weightTolerance')) {
+                    $wt = $request->input('weight_tolerance') ?? $request->input('weightTolerance');
+                    $contract->weight_tolerance = $wt !== '' && $wt !== null ? (float) $wt : null;
+                }
+                if ($request->has('mode_of_transport') || $request->has('modeOfTransport')) {
+                    $contract->mode_of_transport = $request->input('mode_of_transport') ?: $request->input('modeOfTransport');
+                }
+                if ($request->has('port_of_loading') || $request->has('portOfLoading')) {
+                    $contract->port_of_loading = $request->input('port_of_loading') ?: $request->input('portOfLoading');
+                }
+                if ($request->has('port_of_delivery') || $request->has('portOfDelivery')) {
+                    $contract->port_of_delivery = $request->input('port_of_delivery') ?: $request->input('portOfDelivery');
+                }
+                if ($request->has('loading_date') || $request->has('loadingDate')) {
+                    $rawLoad = $request->input('loading_date') ?: $request->input('loadingDate');
+                    $contract->loading_date = Contract::normalizeDateValue($rawLoad);
+                }
+                if ($request->has('transport_price_agreed') || $request->has('transportPriceAgreed') || $request->has('priceAgreed')) {
+                    $pa = $request->input('transport_price_agreed') ?? ($request->input('transportPriceAgreed') ?? $request->input('priceAgreed'));
+                    $contract->transport_price_agreed = $pa !== '' && $pa !== null ? (float) $pa : null;
+                }
+                if ($request->has('transport_notes') || $request->has('transportNotes')) {
+                    $contract->transport_notes = $request->input('transport_notes') ?? $request->input('transportNotes');
+                }
+                if ($request->has('transport_special_notes') || $request->has('transportSpecialNotes') || $request->has('special_notes') || $request->has('specialNotes')) {
+                    $contract->transport_special_notes = $request->input('transport_special_notes') ?? ($request->input('transportSpecialNotes') ?? ($request->input('special_notes') ?? $request->input('specialNotes')));
+                }
 
-        // Update active deal (Purchase or Sale)
-        $dealTarget = null;
-        if (in_array($contract->type, ['BUY', 'BUY_AND_SELL']) && $contract->purchase) {
-            $dealTarget = $contract->purchase;
-        } elseif ($contract->sale) {
-            $dealTarget = $contract->sale;
+                // Update Buying Deal (Purchase) if BUY or BUY_AND_SELL
+                if (in_array($contract->type, ['BUY', 'BUY_AND_SELL'])) {
+                    $buyingInput = $request->input('buying');
+                    if (is_array($buyingInput)) {
+                        $purchaseDeal = $this->applyDealInputToDeal($contract->purchase, $buyingInput);
+                        if (!$contract->purchase_id) {
+                            $contract->purchase_id = $purchaseDeal->id;
+                            $contract->setRelation('purchase', $purchaseDeal);
+                        }
+                    } elseif ($contract->purchase) {
+                        $this->applyFlatDealInput($contract->purchase, $request);
+                    }
+
+                    if ($request->has('buying_products_json') && $contract->purchase) {
+                        $buyingProducts = json_decode($request->input('buying_products_json', '[]'), true);
+                        if (is_array($buyingProducts)) {
+                            $this->syncModalDealProducts($contract->purchase, $buyingProducts, $contract, false);
+                        }
+                    }
+                }
+
+                // Update Selling Deal (Sale) if SELL or BUY_AND_SELL
+                if (in_array($contract->type, ['SELL', 'BUY_AND_SELL'])) {
+                    $sellingInput = $request->input('selling');
+                    if (is_array($sellingInput)) {
+                        $saleDeal = $this->applyDealInputToDeal($contract->sale, $sellingInput);
+                        if (!$contract->sale_id) {
+                            $contract->sale_id = $saleDeal->id;
+                            $contract->setRelation('sale', $saleDeal);
+                        }
+                    } elseif ($contract->sale && !$request->has('buying')) {
+                        $this->applyFlatDealInput($contract->sale, $request);
+                    }
+
+                    if ($request->has('selling_products_json') && $contract->sale) {
+                        $sellingProducts = json_decode($request->input('selling_products_json', '[]'), true);
+                        if (is_array($sellingProducts)) {
+                            $this->syncModalDealProducts($contract->sale, $sellingProducts, $contract, true);
+                        }
+                    }
+                }
+
+                $contract->save();
+
+                $this->auditService->register('CONTRACT', $contract->id, 'UPDATED', json_encode($request->all()));
+
+                return $contract;
+            });
+
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Contract updated successfully',
+                    'contract' => $contract
+                ]);
+            }
+
+            return back()->with('success', 'Contract updated successfully');
+        } catch (\Throwable $e) {
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $e->getMessage()
+                ], 422);
+            }
+            return back()->with('error', $e->getMessage());
         }
+    }
 
-        if ($dealTarget) {
-            $dealFields = [];
-            if ($request->filled('meta_company_id')) $dealFields['meta_company_id'] = $request->input('meta_company_id');
-            if ($request->filled('payment_account_id')) $dealFields['payment_account_id'] = $request->input('payment_account_id');
-            if ($request->filled('payment_date')) $dealFields['payment_date'] = Contract::normalizeDateValue($request->input('payment_date'));
-            if ($request->filled('country_of_origin_id')) $dealFields['country_of_origin_id'] = $request->input('country_of_origin_id');
-            if ($request->filled('contact_id')) $dealFields['contact_id'] = $request->input('contact_id');
-            if ($request->filled('address_id')) $dealFields['address_id'] = $request->input('address_id');
-            if ($request->filled('contact_representative_id')) $dealFields['contact_representative_id'] = $request->input('contact_representative_id');
-            if ($request->filled('shipping_address_id')) $dealFields['shipping_address_id'] = $request->input('shipping_address_id');
-            if ($request->filled('currency_id')) $dealFields['currency_id'] = $request->input('currency_id');
-            if ($request->filled('dollar_convertion_rate')) $dealFields['dollar_convertion_rate'] = $request->input('dollar_convertion_rate');
-            if ($request->filled('incoterms')) $dealFields['incoterms'] = $request->input('incoterms');
-            if ($request->filled('external_order_number')) $dealFields['external_order_number'] = $request->input('external_order_number');
-            if ($request->filled('payment_type_id')) $dealFields['payment_type_id'] = $request->input('payment_type_id');
-            if ($request->filled('payment_terms_type_id')) $dealFields['payment_terms_type_id'] = $request->input('payment_terms_type_id');
-            if ($request->filled('payment_terms')) $dealFields['payment_terms'] = $request->input('payment_terms');
-            if ($request->filled('advanced_payment')) $dealFields['advanced_payment'] = $request->input('advanced_payment');
-            if ($request->filled('notes')) $dealFields['notes'] = $request->input('notes');
-
-            if (!empty($dealFields)) {
-                $dealTarget->update($dealFields);
+    private function applyDealInputToDeal(?Deal $deal, array $input): Deal
+    {
+        if (!$deal) {
+            $deal = new Deal();
+        }
+        $scalarKeys = [
+            'meta_company_id', 'payment_account_id', 'country_of_origin_id',
+            'contact_id', 'address_id', 'contact_representative_id',
+            'shipping_address_id', 'currency_id', 'incoterms',
+            'external_order_number', 'payment_type_id', 'payment_terms_type_id',
+            'payment_terms', 'notes'
+        ];
+        foreach ($scalarKeys as $k) {
+            if (array_key_exists($k, $input)) {
+                $val = $input[$k];
+                $deal->{$k} = ($val === '' || $val === null) ? null : $val;
             }
         }
+        if (array_key_exists('dollar_convertion_rate', $input)) {
+            $val = $input['dollar_convertion_rate'];
+            $deal->dollar_convertion_rate = ($val === '' || $val === null) ? null : (float) $val;
+        }
+        if (array_key_exists('advanced_payment', $input)) {
+            $val = $input['advanced_payment'];
+            $deal->advanced_payment = ($val === '' || $val === null) ? null : (float) $val;
+        }
+        if (array_key_exists('payment_date', $input)) {
+            $val = $input['payment_date'];
+            $deal->payment_date = !empty($val) ? Contract::normalizeDateValue($val) : null;
+        }
+        $deal->save();
+        return $deal;
+    }
 
-        $this->auditService->register('CONTRACT', $contract->id, 'UPDATED', json_encode($request->all()));
+    private function applyFlatDealInput(Deal $deal, Request $request): void
+    {
+        $dealFields = [];
+        if ($request->filled('meta_company_id')) $dealFields['meta_company_id'] = $request->input('meta_company_id');
+        if ($request->filled('payment_account_id')) $dealFields['payment_account_id'] = $request->input('payment_account_id');
+        if ($request->has('payment_date')) $dealFields['payment_date'] = $request->filled('payment_date') ? Contract::normalizeDateValue($request->input('payment_date')) : null;
+        if ($request->filled('country_of_origin_id')) $dealFields['country_of_origin_id'] = $request->input('country_of_origin_id');
+        if ($request->filled('contact_id')) $dealFields['contact_id'] = $request->input('contact_id');
+        if ($request->filled('address_id')) $dealFields['address_id'] = $request->input('address_id');
+        if ($request->filled('contact_representative_id')) $dealFields['contact_representative_id'] = $request->input('contact_representative_id');
+        if ($request->filled('shipping_address_id')) $dealFields['shipping_address_id'] = $request->input('shipping_address_id');
+        if ($request->filled('currency_id')) $dealFields['currency_id'] = $request->input('currency_id');
+        if ($request->has('dollar_convertion_rate')) $dealFields['dollar_convertion_rate'] = $request->filled('dollar_convertion_rate') ? (float)$request->input('dollar_convertion_rate') : null;
+        if ($request->has('incoterms')) $dealFields['incoterms'] = $request->input('incoterms');
+        if ($request->has('external_order_number')) $dealFields['external_order_number'] = $request->input('external_order_number');
+        if ($request->filled('payment_type_id')) $dealFields['payment_type_id'] = $request->input('payment_type_id');
+        if ($request->filled('payment_terms_type_id')) $dealFields['payment_terms_type_id'] = $request->input('payment_terms_type_id');
+        if ($request->has('payment_terms')) $dealFields['payment_terms'] = $request->input('payment_terms');
+        if ($request->has('advanced_payment')) $dealFields['advanced_payment'] = $request->filled('advanced_payment') ? (float)$request->input('advanced_payment') : null;
+        if ($request->has('notes')) $dealFields['notes'] = $request->input('notes');
 
-        if ($request->wantsJson() || $request->ajax()) {
-            return response()->json([
-                'success' => true,
-                'message' => 'Contract updated successfully',
-                'contract' => $contract
-            ]);
+        if (!empty($dealFields)) {
+            $deal->update($dealFields);
+        }
+    }
+
+    private function syncModalDealProducts(Deal $deal, array $items, Contract $contract, bool $isSale): void
+    {
+        $isRequiredDeal = ($contract->type === 'BUY' && !$isSale)
+            || ($contract->type === 'SELL' && $isSale)
+            || ($contract->type === 'BUY_AND_SELL' && !$isSale);
+
+        if ($isRequiredDeal && count($items) === 0) {
+            throw new \RuntimeException('Contract must have at least one Product.');
         }
 
-        return back()->with('success', 'Contract updated successfully');
+        $existingMap = $deal->products()->get()->keyBy('id');
+        $incomingIds = [];
+
+        foreach ($items as $item) {
+            $productId = (int) ($item['product_id'] ?? 0);
+            if ($productId <= 0) {
+                throw new \RuntimeException('Each product row must have a valid Product selected.');
+            }
+
+            $existingId = !empty($item['id']) && $existingMap->has((int) $item['id']) ? (int) $item['id'] : null;
+            $dp = $existingId ? $existingMap->get($existingId) : new DealProduct();
+
+            $qty = (float) ($item['quantity'] ?? 0);
+            $pricingType = strtoupper(trim((string) ($item['pricing_type'] ?? 'CUSTOM'))) === 'LME' ? 'LME' : 'CUSTOM';
+            $lmePrice = ($pricingType === 'LME' && isset($item['lme_price']) && $item['lme_price'] !== '' && $item['lme_price'] !== null)
+                ? (float) $item['lme_price'] : null;
+            $lmePct = ($pricingType === 'LME' && isset($item['lme_price_percentage']) && $item['lme_price_percentage'] !== '' && $item['lme_price_percentage'] !== null)
+                ? (float) $item['lme_price_percentage'] : null;
+            $rate = (float) ($item['rate'] ?? 0);
+            if ($pricingType === 'LME' && $lmePrice !== null && $lmePct !== null) {
+                $rate = ($lmePrice * $lmePct) / 100.0;
+            }
+            $premium = isset($item['premium']) && $item['premium'] !== '' && $item['premium'] !== null ? (float) $item['premium'] : 0.0;
+            $totalPrice = round($qty * ($rate + $premium), 2);
+
+            $assocContractId = null;
+            $contractOrderCode = null;
+            if ($isSale && $contract->type === 'SELL' && !empty($item['associated_contract_id'])) {
+                $assocId = (int) $item['associated_contract_id'];
+                $assocContract = Contract::with(['purchase.products'])->find($assocId);
+                if (!$assocContract) {
+                    throw new \RuntimeException("Associated purchase contract #{$assocId} was not found.");
+                }
+                if ($assocContract->status !== 'OPEN') {
+                    throw new \RuntimeException("Contract {$assocContract->order_code} is not OPEN and cannot be associated.");
+                }
+                $purchaseTotalQty = $assocContract->purchase?->products
+                    ? $assocContract->purchase->products->where('product_id', $productId)->sum('quantity')
+                    : 0;
+                if ($purchaseTotalQty <= 0) {
+                    throw new \RuntimeException("Cannot associate: Contract {$assocContract->order_code} does not have the selected product.");
+                }
+                $reservedQty = (float) DB::table('deal_product as dp')
+                    ->join('deal_products as dps', 'dp.id', '=', 'dps.products_id')
+                    ->join('deal as dl', 'dl.id', '=', 'dps.deal_id')
+                    ->join('contracts as c', 'c.sale_id', '=', 'dl.id')
+                    ->where('c.status', '<>', 'CANCELLED')
+                    ->where('dp.associated_contract_id', $assocId)
+                    ->where('dp.product_id', $productId)
+                    ->when($existingId, fn($q) => $q->where('dp.id', '<>', $existingId))
+                    ->sum('dp.quantity');
+
+                if (($reservedQty + $qty) - $purchaseTotalQty > 0.0001) {
+                    throw new \RuntimeException("Cannot associate: Contract {$assocContract->order_code} does not have enough remaining product balance.");
+                }
+
+                $assocContractId = $assocContract->id;
+                $contractOrderCode = $assocContract->order_code;
+            }
+
+            $productModel = Product::find($productId);
+
+            $dp->product_id = $productId;
+            $dp->status = strtoupper((string) ($item['status'] ?? 'STORED')) === 'IN_PROGRESS' ? 'IN_PROGRESS' : 'STORED';
+            $dp->description = $item['description'] ?? null;
+            $dp->add_description = $item['add_description'] ?? null;
+            $dp->quality = !$isSale ? ($item['quality'] ?? null) : $dp->quality;
+            $dp->packing = !$isSale ? ($item['packing'] ?? null) : $dp->packing;
+            $dp->quantity = $qty;
+            $dp->uom = !empty($item['uom']) ? $item['uom'] : ($productModel?->uom ?? 'MT');
+            $dp->net_weight = isset($item['net_weight']) && $item['net_weight'] !== '' && $item['net_weight'] !== null ? (float) $item['net_weight'] : null;
+            $dp->gross_weight = isset($item['gross_weight']) && $item['gross_weight'] !== '' && $item['gross_weight'] !== null ? (float) $item['gross_weight'] : null;
+            $dp->price_description = $item['price_description'] ?? null;
+            $dp->quantity_collected = !$isSale && isset($item['quantity_collected']) && $item['quantity_collected'] !== '' && $item['quantity_collected'] !== null ? (float) $item['quantity_collected'] : $dp->quantity_collected;
+            $dp->quantity_shipped = $isSale && isset($item['quantity_shipped']) && $item['quantity_shipped'] !== '' && $item['quantity_shipped'] !== null ? (float) $item['quantity_shipped'] : $dp->quantity_shipped;
+            $dp->quantity_received = $isSale && isset($item['quantity_received']) && $item['quantity_received'] !== '' && $item['quantity_received'] !== null ? (float) $item['quantity_received'] : $dp->quantity_received;
+            $dp->pricing_type = $pricingType;
+            $dp->start_date = !empty($item['start_date']) ? Contract::normalizeDateValue($item['start_date']) : ($dp->start_date ?? now());
+            $dp->end_date = !empty($item['end_date']) ? Contract::normalizeDateValue($item['end_date']) : ($dp->end_date ?? now());
+            $dp->lme_price = $lmePrice;
+            $dp->lme_price_percentage = $lmePct;
+            $dp->rate = $rate;
+            $dp->premium = $premium;
+            $dp->total_price = $totalPrice;
+            $dp->associated_contract_id = $assocContractId;
+            $dp->contract_order_code = $contractOrderCode;
+            $dp->active = true;
+            $dp->version = ($dp->version ?? 0) + ($existingId ? 1 : 0);
+            $dp->save();
+
+            if (!$existingId) {
+                $deal->products()->attach($dp->id);
+            }
+            $incomingIds[] = $dp->id;
+        }
+
+        // Handle deleted products
+        $removedIds = $existingMap->keys()->diff($incomingIds);
+        foreach ($removedIds as $remId) {
+            $inPacks = Schema::hasTable('pack') && DB::table('pack')->where('deal_product_id', $remId)->exists();
+            $inNotes = Schema::hasTable('detached_note_detail') && DB::table('detached_note_detail')->where('deal_product_id', $remId)->exists();
+            if ($inPacks || $inNotes) {
+                $remName = $existingMap->get($remId)?->product?->name ?? "Product #{$remId}";
+                throw new \RuntimeException("Cannot delete '{$remName}' because it is referenced by a Packing List or Detached Note.");
+            }
+            if (Schema::hasTable('deal_products')) {
+                DB::table('deal_products')->where('deal_id', $deal->id)->where('products_id', $remId)->delete();
+            }
+            DealProduct::where('id', $remId)->delete();
+        }
     }
 
     public function moveStage(Request $request, $contractId)

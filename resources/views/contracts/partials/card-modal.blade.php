@@ -3,6 +3,50 @@
     $purchaseDeal = $contract->purchase;
     $saleDeal = $contract->sale;
     $activeTabDefault = in_array($contract->type, ['SELL']) ? 'selling' : 'buying';
+    $stageTypeUpper = strtoupper($contract->stage?->type ?? $contract->stage?->description ?? 'DRAFT');
+
+    $mapDealProducts = function ($dealObj) {
+        if (!$dealObj || !$dealObj->products) return [];
+        return $dealObj->products->map(function ($dp) {
+            return [
+                'id' => $dp->id,
+                'product_id' => $dp->product_id,
+                'product_name' => $dp->product?->name ?? 'Product',
+                'uom' => $dp->uom ?? $dp->product?->uom ?? 'MT',
+                'status' => strtoupper($dp->status ?? 'STORED') === 'IN_PROGRESS' ? 'IN_PROGRESS' : 'STORED',
+                'associated_contract_id' => $dp->associated_contract_id ?? '',
+                'contract_order_code' => $dp->contract_order_code ?? '',
+                'description' => $dp->description ?? '',
+                'add_description' => $dp->add_description ?? '',
+                'quality' => $dp->quality ?? '',
+                'packing' => $dp->packing ?? '',
+                'quantity' => $dp->quantity !== null ? (float) $dp->quantity : 0,
+                'net_weight' => $dp->net_weight !== null ? (float) $dp->net_weight : '',
+                'gross_weight' => $dp->gross_weight !== null ? (float) $dp->gross_weight : '',
+                'price_description' => $dp->price_description ?? '',
+                'quantity_collected' => $dp->quantity_collected !== null ? (float) $dp->quantity_collected : '',
+                'quantity_shipped' => $dp->quantity_shipped !== null ? (float) $dp->quantity_shipped : '',
+                'quantity_received' => $dp->quantity_received !== null ? (float) $dp->quantity_received : '',
+                'pricing_type' => strtoupper($dp->pricing_type ?? 'CUSTOM') === 'LME' ? 'LME' : 'CUSTOM',
+                'start_date' => $dp->start_date ? \Carbon\Carbon::parse($dp->start_date)->format('Y-m-d') : now()->format('Y-m-d'),
+                'end_date' => $dp->end_date ? \Carbon\Carbon::parse($dp->end_date)->format('Y-m-d') : now()->format('Y-m-d'),
+                'lme_price' => $dp->lme_price !== null ? (float) $dp->lme_price : '',
+                'lme_price_percentage' => $dp->lme_price_percentage !== null ? (float) $dp->lme_price_percentage : '',
+                'rate' => $dp->rate !== null ? (float) $dp->rate : 0,
+                'premium' => $dp->premium !== null ? (float) $dp->premium : 0,
+                'total_price' => (float) ($dp->total_price ?? (($dp->quantity ?? 0) * (((float)($dp->rate ?? 0)) + ((float)($dp->premium ?? 0))))),
+            ];
+        })->values()->all();
+    };
+
+    $initialBuyingProducts = $mapDealProducts($purchaseDeal);
+    $initialSellingProducts = $mapDealProducts($saleDeal);
+    $allProductsJs = $products->map(fn($p) => [
+        'id' => $p->id,
+        'name' => $p->name,
+        'uom' => $p->uom ?? $p->unitOfMeasurement ?? 'MT',
+    ])->values()->all();
+    $currenciesMapJs = $currencies->mapWithKeys(fn($c) => [$c->id => ($c->description ?? $c->name ?? 'USD')])->all();
 
     $contractTags = collect();
     try {
@@ -33,14 +77,15 @@
                           onChange: (dates, dateStr) => { orderDateValue = dateStr; }
                       });
                   }
-                  const payEl = $el.querySelector('input[name=\'payment_date\']');
-                  if (payEl && !payEl._flatpickr) {
-                      flatpickr(payEl, {
-                          dateFormat: 'd/m/Y',
-                          allowInput: true,
-                          disableMobile: true
-                      });
-                  }
+                  $el.querySelectorAll('input.payment-date-picker').forEach((payEl) => {
+                      if (!payEl._flatpickr) {
+                          flatpickr(payEl, {
+                              dateFormat: 'd/m/Y',
+                              allowInput: true,
+                              disableMobile: true
+                          });
+                      }
+                  });
                   const loadEl = $el.querySelector('input[name=\'loading_date\']');
                   if (loadEl && !loadEl._flatpickr) {
                       flatpickr(loadEl, {
@@ -55,6 +100,41 @@
       x-data="{ 
           activeDealTab: '{{ $activeTabDefault }}',
           contractType: '{{ $contract->type ?? 'SELL' }}',
+          stageType: '{{ $stageTypeUpper }}',
+          allProducts: @js($allProductsJs),
+          currenciesMap: @js($currenciesMapJs),
+          dealCurrencies: {
+              buying: {{ (int)($purchaseDeal?->currency_id ?? 1) }},
+              selling: {{ (int)($saleDeal?->currency_id ?? 1) }}
+          },
+          dealProducts: {
+              buying: @js($initialBuyingProducts),
+              selling: @js($initialSellingProducts)
+          },
+          productFormOpen: { buying: false, selling: false },
+          editingProductIdx: { buying: null, selling: null },
+          productForm: {
+              buying: {
+                  id: null, temporaryId: null, product_id: '', product_name: '', uom: 'MT', status: 'STORED',
+                  associated_contract_id: '', contract_order_code: '', description: '', add_description: '',
+                  quality: '', packing: '', quantity: '', net_weight: '', gross_weight: '', price_description: '',
+                  quantity_collected: '', quantity_shipped: '', quantity_received: '', pricing_type: 'CUSTOM',
+                  start_date: '{{ now()->format('Y-m-d') }}', end_date: '{{ now()->format('Y-m-d') }}',
+                  lme_price: '', lme_price_percentage: '', rate: '', premium: '', total_price: 0
+              },
+              selling: {
+                  id: null, temporaryId: null, product_id: '', product_name: '', uom: 'MT', status: 'STORED',
+                  associated_contract_id: '', contract_order_code: '', description: '', add_description: '',
+                  quality: '', packing: '', quantity: '', net_weight: '', gross_weight: '', price_description: '',
+                  quantity_collected: '', quantity_shipped: '', quantity_received: '', pricing_type: 'CUSTOM',
+                  start_date: '{{ now()->format('Y-m-d') }}', end_date: '{{ now()->format('Y-m-d') }}',
+                  lme_price: '', lme_price_percentage: '', rate: '', premium: '', total_price: 0
+              }
+          },
+          associationCandidates: @js($associationCandidatesByProduct ?? []),
+          priorityWarnings: { buying: [], selling: [] },
+          confirmDeleteProductModal: false,
+          productToDelete: null,
           commentText: '',
           hasChanges: false,
           openToolbarMenu: null,
@@ -96,6 +176,228 @@
           selectedVersionHtml: '',
           selectedVersionInfo: null,
           viewVersionModal: false,
+
+          emptyProductForm() {
+              return {
+                  id: null, temporaryId: null, product_id: '', product_name: '', uom: 'MT', status: 'STORED',
+                  associated_contract_id: '', contract_order_code: '', description: '', add_description: '',
+                  quality: '', packing: '', quantity: '', net_weight: '', gross_weight: '', price_description: '',
+                  quantity_collected: '', quantity_shipped: '', quantity_received: '', pricing_type: 'CUSTOM',
+                  start_date: '{{ now()->format('Y-m-d') }}', end_date: '{{ now()->format('Y-m-d') }}',
+                  lme_price: '', lme_price_percentage: '', rate: '', premium: '', total_price: 0
+              };
+          },
+          getCurrencyCode(tabKey) {
+              return this.currenciesMap[this.dealCurrencies[tabKey]] || 'USD';
+          },
+          formatMoney(val) {
+              return (parseFloat(val) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          },
+          formatQty(val) {
+              return (parseFloat(val) || 0).toFixed(3);
+          },
+          getTotalQty(tabKey) {
+              return (this.dealProducts[tabKey] || []).reduce((acc, p) => acc + (parseFloat(p.quantity) || 0), 0);
+          },
+          getTotalAmount(tabKey) {
+              return (this.dealProducts[tabKey] || []).reduce((acc, p) => acc + (parseFloat(p.total_price) || 0), 0);
+          },
+          getSelectableProducts(tabKey) {
+              if (tabKey === 'selling' && this.contractType === 'BUY_AND_SELL' && this.dealProducts.buying.length > 0) {
+                  const buyIds = this.dealProducts.buying.map(p => String(p.product_id));
+                  const curId = String(this.productForm.selling.product_id || '');
+                  return this.allProducts.filter(p => buyIds.includes(String(p.id)) || (curId && String(p.id) === curId));
+              }
+              return this.allProducts;
+          },
+          canEditQuantityCollected() {
+              return ['TRANSPORT_ORDER', 'SHIPPING_ORDER', 'ORDER_COMPLETION', 'TRANSPORT ORDER', 'SHIPPING ORDER', 'ORDER COMPLETION'].includes(this.stageType);
+          },
+          canEditQuantityShipped() {
+              return ['TRANSPORT_ORDER', 'SHIPPING_ORDER', 'ORDER_COMPLETION', 'TRANSPORT ORDER', 'SHIPPING ORDER', 'ORDER COMPLETION'].includes(this.stageType);
+          },
+          canEditQuantityReceived() {
+              return ['SHIPPING_ORDER', 'ORDER_COMPLETION', 'SHIPPING ORDER', 'ORDER COMPLETION'].includes(this.stageType);
+          },
+          toggleAddProductForm(tabKey) {
+              if (this.productFormOpen[tabKey]) {
+                  this.productFormOpen[tabKey] = false;
+                  this.editingProductIdx[tabKey] = null;
+                  this.priorityWarnings[tabKey] = [];
+              } else {
+                  this.editingProductIdx[tabKey] = null;
+                  this.productForm[tabKey] = this.emptyProductForm();
+                  this.priorityWarnings[tabKey] = [];
+                  this.productFormOpen[tabKey] = true;
+              }
+          },
+          openEditProduct(tabKey, idx) {
+              const row = this.dealProducts[tabKey][idx];
+              if (!row) return;
+              this.productFormOpen[tabKey] = false;
+              this.editingProductIdx[tabKey] = idx;
+              const clone = JSON.parse(JSON.stringify(row));
+              if (!clone.start_date) clone.start_date = '{{ now()->format('Y-m-d') }}';
+              if (!clone.end_date) clone.end_date = '{{ now()->format('Y-m-d') }}';
+              if (!clone.status) clone.status = 'STORED';
+              if (!clone.pricing_type) clone.pricing_type = 'CUSTOM';
+              this.productForm[tabKey] = clone;
+              if (tabKey === 'selling' && this.contractType === 'SELL' && clone.product_id) {
+                  this.loadAssociationData(tabKey, clone.product_id);
+              } else {
+                  this.priorityWarnings[tabKey] = [];
+              }
+              setTimeout(() => { this.productFormOpen[tabKey] = true; }, 60);
+          },
+          onProductSelectChange(tabKey) {
+              const f = this.productForm[tabKey];
+              const found = this.allProducts.find(p => String(p.id) === String(f.product_id));
+              if (found) {
+                  f.product_name = found.name;
+                  f.uom = found.uom || 'MT';
+              } else {
+                  f.product_name = '';
+                  f.uom = 'MT';
+              }
+              if (tabKey === 'selling' && this.contractType === 'SELL') {
+                  f.associated_contract_id = '';
+                  f.contract_order_code = '';
+                  if (f.product_id) {
+                      this.loadAssociationData(tabKey, f.product_id);
+                  } else {
+                      this.priorityWarnings[tabKey] = [];
+                  }
+              }
+          },
+          loadAssociationData(tabKey, productId) {
+              if (!productId) return;
+              fetch(`/contracts/association-candidates/${productId}`, { headers: { 'Accept': 'application/json' } })
+                  .then(res => res.json())
+                  .then(data => {
+                      if (Array.isArray(data)) {
+                          this.associationCandidates[productId] = data;
+                      }
+                  })
+                  .catch(err => console.error(err));
+              fetch(`/contracts/pending-priority/{{ $contract->id }}/${productId}`, { headers: { 'Accept': 'application/json' } })
+                  .then(res => res.json())
+                  .then(data => {
+                      this.priorityWarnings[tabKey] = Array.isArray(data) ? data : [];
+                  })
+                  .catch(err => console.error(err));
+          },
+          getAssociationOptions(tabKey) {
+              const pId = this.productForm[tabKey]?.product_id;
+              return (pId && this.associationCandidates[pId]) ? this.associationCandidates[pId] : [];
+          },
+          onPricingTypeChange(tabKey) {
+              const f = this.productForm[tabKey];
+              f.lme_price = 0;
+              f.lme_price_percentage = 0;
+              f.rate = 0;
+              this.recalcFormTotal(tabKey);
+          },
+          nthNumber(number) {
+              if (number > 3 && number < 21) return 'th';
+              switch (number % 10) {
+                  case 1: return 'st';
+                  case 2: return 'nd';
+                  case 3: return 'rd';
+                  default: return 'th';
+              }
+          },
+          recalcLmeRate(tabKey) {
+              const f = this.productForm[tabKey];
+              const lme = parseFloat(f.lme_price) || 0;
+              const pct = parseFloat(f.lme_price_percentage) || 0;
+              f.rate = Number(((lme * pct) / 100).toFixed(4));
+              this.updateLmePriceDescription(tabKey);
+              this.recalcFormTotal(tabKey);
+          },
+          updateLmePriceDescription(tabKey) {
+              const f = this.productForm[tabKey];
+              if (f.pricing_type !== 'LME') return;
+              const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+              const monthsShort = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+              const s = f.start_date ? new Date(f.start_date + 'T00:00:00') : new Date();
+              const e = f.end_date ? new Date(f.end_date + 'T00:00:00') : new Date();
+              let dateDesc = '';
+              if (s.getTime() === e.getTime()) {
+                  dateDesc = `${s.getDate()}${this.nthNumber(s.getDate())}  ${months[s.getMonth()]} ${s.getFullYear()} Spot`;
+              } else if (s.getMonth() === e.getMonth() && s.getFullYear() === e.getFullYear()) {
+                  dateDesc = `Average between ${s.getDate()}${this.nthNumber(s.getDate())} and ${e.getDate()}${this.nthNumber(e.getDate())} ${months[s.getMonth()]} ${s.getFullYear()}`;
+              } else {
+                  dateDesc = `Average between ${s.getDate()}${this.nthNumber(s.getDate())} ${monthsShort[s.getMonth()]} ${s.getFullYear()} and ${e.getDate()}${this.nthNumber(e.getDate())} ${monthsShort[e.getMonth()]} ${e.getFullYear()}`;
+              }
+              const lmeFormatted = this.formatMoney(f.lme_price || 0);
+              const pctVal = f.lme_price_percentage || 0;
+              f.price_description = `${pctVal}% of ${dateDesc} LME price ${lmeFormatted} ${this.getCurrencyCode(tabKey)}`;
+          },
+          recalcFormTotal(tabKey) {
+              const f = this.productForm[tabKey];
+              const qty = parseFloat(f.quantity) || 0;
+              const rate = parseFloat(f.rate) || 0;
+              const prem = parseFloat(f.premium) || 0;
+              f.total_price = Number((qty * (rate + prem)).toFixed(2));
+          },
+          saveProductItem(tabKey) {
+              const f = this.productForm[tabKey];
+              if (!f.product_id) {
+                  if (window.showToast) window.showToast('You must select a product', 'error');
+                  return;
+              }
+              if (f.quantity === '' || f.quantity === null || isNaN(parseFloat(f.quantity))) {
+                  if (window.showToast) window.showToast('You must enter a quantity', 'error');
+                  return;
+              }
+              if (f.rate === '' || f.rate === null || isNaN(parseFloat(f.rate))) {
+                  if (window.showToast) window.showToast('You must enter a rate', 'error');
+                  return;
+              }
+              this.recalcFormTotal(tabKey);
+              const foundProd = this.allProducts.find(p => String(p.id) === String(f.product_id));
+              if (foundProd) {
+                  f.product_name = foundProd.name;
+                  if (!f.uom) f.uom = foundProd.uom || 'MT';
+              }
+              if (f.associated_contract_id) {
+                  const opts = this.getAssociationOptions(tabKey);
+                  const foundAssoc = opts.find(c => String(c.id) === String(f.associated_contract_id));
+                  if (foundAssoc) f.contract_order_code = foundAssoc.orderCode;
+              } else {
+                  f.contract_order_code = '';
+              }
+              const savedItem = JSON.parse(JSON.stringify(f));
+              if (!savedItem.id && !savedItem.temporaryId) {
+                  savedItem.temporaryId = -Date.now();
+              }
+              const idx = this.editingProductIdx[tabKey];
+              if (idx !== null && idx >= 0 && idx < this.dealProducts[tabKey].length) {
+                  this.dealProducts[tabKey][idx] = savedItem;
+              } else {
+                  this.dealProducts[tabKey].push(savedItem);
+              }
+              this.hasChanges = true;
+              this.productFormOpen[tabKey] = false;
+              this.editingProductIdx[tabKey] = null;
+              this.priorityWarnings[tabKey] = [];
+          },
+          confirmDeleteProduct(tabKey, idx) {
+              const row = this.dealProducts[tabKey][idx];
+              if (!row) return;
+              this.productToDelete = { tabKey: tabKey, idx: idx, name: row.product_name || 'this product' };
+              this.confirmDeleteProductModal = true;
+          },
+          executeDeleteProduct() {
+              if (!this.productToDelete) return;
+              const { tabKey, idx } = this.productToDelete;
+              if (idx >= 0 && idx < this.dealProducts[tabKey].length) {
+                  this.dealProducts[tabKey].splice(idx, 1);
+                  this.hasChanges = true;
+              }
+              this.confirmDeleteProductModal = false;
+              this.productToDelete = null;
+          },
 
           openViewDoc(doc) {
               this.activeDocMenu = null;
@@ -817,145 +1119,135 @@
             </div>
 
             <!-- Deal Form Container (Buying from & Selling to) -->
-            <div class="pt-4 space-y-4">
-                @php
-                    $curDeal = $deal;
-                @endphp
+            <input type="hidden" name="buying_products_json" :value="JSON.stringify(dealProducts.buying)">
+            <input type="hidden" name="selling_products_json" :value="JSON.stringify(dealProducts.selling)">
 
-                <!-- Row 1: Meta Company, Payment bank account, Payment Date, Country of origin (Screenshot 2) -->
+            @foreach(['buying' => $purchaseDeal, 'selling' => $saleDeal] as $tabKey => $curDeal)
+            <div class="pt-4 space-y-4" x-show="activeDealTab === '{{ $tabKey }}'" x-cloak>
+                <!-- Row 1: Meta Company, Payment bank account, Payment Date, Country of origin -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                     <!-- Meta Company -->
                     <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                         <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Meta Company *</label>
-                        <select name="meta_company_id" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                        <select name="{{ $tabKey }}[meta_company_id]" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                            <option value="">Select company</option>
                             @foreach($companies as $comp)
-                                <option value="{{ $comp->id }}" {{ ($curDeal?->meta_company_id == $comp->id || $comp->name == 'MetaZn LTD') ? 'selected' : '' }}>
+                                <option value="{{ $comp->id }}" {{ $curDeal?->meta_company_id == $comp->id ? 'selected' : '' }}>
                                     {{ $comp->name }}
                                 </option>
                             @endforeach
-                            @if($companies->isEmpty())
-                                <option value="1" selected>MetaZn LTD</option>
-                            @endif
                         </select>
                     </div>
 
                     <!-- Payment bank account -->
                     <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                         <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Payment bank account *</label>
-                        <select name="payment_account_id" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer truncate">
+                        <select name="{{ $tabKey }}[payment_account_id]" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer truncate">
+                            <option value="">Select bank account</option>
                             @php
                                 $bankAccounts = $curDeal?->metaCompany?->bankAccounts ?? collect();
                             @endphp
-                            @forelse($bankAccounts as $ba)
+                            @foreach($bankAccounts as $ba)
                                 <option value="{{ $ba->id }}" {{ $curDeal?->payment_account_id == $ba->id ? 'selected' : '' }}>
                                     {{ $ba->description ?? $ba->name }}
                                 </option>
-                            @empty
-                                <option value="1" selected>MetaZn Virgin Money...</option>
-                            @endforelse
+                            @endforeach
                         </select>
                     </div>
 
                     <!-- Payment Date -->
                     <div class="relative border border-slate-300 rounded-md px-3 pt-2 pb-1.5 bg-white min-h-[46px] flex items-center justify-between cursor-pointer"
-                         @click="const el = $el.querySelector('input[name=\'payment_date\']'); if (el && el._flatpickr) el._flatpickr.open(); else if (el) el.focus();">
+                         @click="const el = $el.querySelector('input.payment-date-picker'); if (el && el._flatpickr) el._flatpickr.open(); else if (el) el.focus();">
                         <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Payment Date</label>
-                        <input type="text" name="payment_date" 
+                        <input type="text" name="{{ $tabKey }}[payment_date]" 
                                value="{{ $curDeal?->payment_date ? \Carbon\Carbon::parse($curDeal->payment_date)->format('d/m/Y') : '' }}" 
                                placeholder="DD/MM/YYYY" 
-                               class="text-xs text-slate-800 font-normal w-full bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                               class="payment-date-picker text-xs text-slate-800 font-normal w-full bg-transparent border-none focus:outline-none p-0 cursor-pointer">
                         <span class="material-icons text-slate-400 text-base cursor-pointer">calendar_today</span>
                     </div>
 
                     <!-- Country of origin -->
                     <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                         <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Country of origin *</label>
-                        <select name="country_of_origin_id" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                        <select name="{{ $tabKey }}[country_of_origin_id]" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                            <option value="">Select country</option>
                             @foreach($countries as $cntry)
-                                <option value="{{ $cntry->id }}" {{ ($curDeal?->country_of_origin_id == $cntry->id || strtolower($cntry->name) == 'saudi arabia') ? 'selected' : '' }}>
+                                <option value="{{ $cntry->id }}" {{ $curDeal?->country_of_origin_id == $cntry->id ? 'selected' : '' }}>
                                     {{ $cntry->name }}
                                 </option>
                             @endforeach
-                            @if($countries->isEmpty())
-                                <option value="1" selected>Saudi Arabia</option>
-                            @endif
                         </select>
                     </div>
                 </div>
 
-                <!-- Row 2: Name, Contact Address, Contact Person, Shipping Address (Screenshot 2) -->
+                <!-- Row 2: Name, Contact Address, Contact Person, Shipping Address -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                     <!-- Name (Contact) -->
                     <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                         <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Name *</label>
-                        <select name="contact_id" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer truncate">
+                        <select name="{{ $tabKey }}[contact_id]" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer truncate">
+                            <option value="">Select a name</option>
                             @foreach($contacts as $cont)
-                                <option value="{{ $cont->id }}" {{ ($curDeal?->contact_id == $cont->id || str_contains($cont->name, 'Kannan')) ? 'selected' : '' }}>
+                                <option value="{{ $cont->id }}" {{ $curDeal?->contact_id == $cont->id ? 'selected' : '' }}>
                                     {{ $cont->name }}
                                 </option>
                             @endforeach
-                            @if($contacts->isEmpty())
-                                <option value="1" selected>Kannan Metallurgical...</option>
-                            @endif
                         </select>
                     </div>
 
                     <!-- Contact Address -->
                     <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                         <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Contact Address *</label>
-                        <select name="address_id" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer truncate">
+                        <select name="{{ $tabKey }}[address_id]" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer truncate">
+                            <option value="">Select an address</option>
                             @php
                                 $addresses = $curDeal?->contact?->addresses ?? collect();
                             @endphp
-                            @forelse($addresses as $addr)
+                            @foreach($addresses as $addr)
                                 <option value="{{ $addr->id }}" {{ $curDeal?->address_id == $addr->id ? 'selected' : '' }}>
-                                    {{ $addr->address_name ?? $addr->address_line1 ?? 'Shipping Address' }}
+                                    {{ $addr->address_name ?? $addr->address_line1 ?? 'Address' }}
                                 </option>
-                            @empty
-                                <option value="1" selected>Shipping Address</option>
-                            @endforelse
+                            @endforeach
                         </select>
                     </div>
 
                     <!-- Contact Person -->
                     <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                         <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Contact Person *</label>
-                        <select name="contact_representative_id" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer truncate">
+                        <select name="{{ $tabKey }}[contact_representative_id]" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer truncate">
+                            <option value="">Select a contact person</option>
                             @php
                                 $reps = $curDeal?->address?->representatives ?? collect();
                             @endphp
-                            @forelse($reps as $rep)
+                            @foreach($reps as $rep)
                                 <option value="{{ $rep->id }}" {{ $curDeal?->contact_representative_id == $rep->id ? 'selected' : '' }}>
                                     {{ $rep->name }}
                                 </option>
-                            @empty
-                                <option value="1" selected>Suraj Kannan</option>
-                            @endforelse
+                            @endforeach
                         </select>
                     </div>
 
                     <!-- Shipping Address -->
                     <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                         <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Shipping Address</label>
-                        <select name="shipping_address_id" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer truncate">
-                            @forelse($addresses as $addr)
+                        <select name="{{ $tabKey }}[shipping_address_id]" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer truncate">
+                            <option value="">Select shipping address</option>
+                            @foreach($addresses as $addr)
                                 <option value="{{ $addr->id }}" {{ $curDeal?->shipping_address_id == $addr->id ? 'selected' : '' }}>
                                     {{ $addr->address_name ?? $addr->address_line1 ?? 'Shipping Address' }}
                                 </option>
-                            @empty
-                                <option value="1" selected>Shipping Address</option>
-                            @endforelse
+                            @endforeach
                         </select>
                     </div>
                 </div>
 
-                <!-- Row 3: Gray Summary Cards directly under row 2 (Matching Screenshot 2 exactly!) -->
+                <!-- Row 3: Gray Summary Cards directly under row 2 -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                     <!-- VAT Number Box -->
                     <div class="bg-slate-50/80 rounded-md p-3 border border-slate-100 text-xs text-slate-700 min-h-[82px] flex flex-col justify-between">
                         <div>
                             <div class="font-bold text-slate-900">VAT Number</div>
-                            <div class="text-slate-600 mt-0.5">{{ $curDeal?->contact?->vat ?? 'PAN: AAGCK2246R' }}</div>
+                            <div class="text-slate-600 mt-0.5">{{ $curDeal?->contact?->vat ?? '-' }}</div>
                         </div>
                         <div class="text-[10px] text-slate-400 select-none">.</div>
                     </div>
@@ -963,8 +1255,8 @@
                     <!-- Address Box -->
                     <div class="bg-slate-50/80 rounded-md p-3 border border-slate-100 text-xs text-slate-700 min-h-[82px] flex flex-col justify-between">
                         <div>
-                            <div class="font-bold text-slate-900 truncate">{{ $curDeal?->address?->address_line1 ?? '4A/2, Sipcot Industrial Complex' }}</div>
-                            <div class="text-slate-600 mt-0.5">{{ $curDeal?->address?->postal_code ?? '622002' }}</div>
+                            <div class="font-bold text-slate-900 truncate">{{ $curDeal?->address?->address_line1 ?? '-' }}</div>
+                            <div class="text-slate-600 mt-0.5">{{ $curDeal?->address?->postal_code ?? '' }}</div>
                         </div>
                         <div class="text-slate-600 text-[11px]">{{ $curDeal?->address?->city ?? '.' }}</div>
                     </div>
@@ -972,43 +1264,42 @@
                     <!-- Representative Box -->
                     <div class="bg-slate-50/80 rounded-md p-3 border border-slate-100 text-xs text-slate-700 min-h-[82px] flex flex-col justify-between">
                         <div>
-                            <div class="font-bold text-slate-900 truncate">{{ $curDeal?->contactRepresentative?->name ?? 'Suraj Kannan' }}</div>
-                            <div class="text-slate-600 mt-0.5 truncate">{{ $curDeal?->contactRepresentative?->email ?? 'suraj@kannangroup.co.in' }}</div>
+                            <div class="font-bold text-slate-900 truncate">{{ $curDeal?->contactRepresentative?->name ?? '-' }}</div>
+                            <div class="text-slate-600 mt-0.5 truncate">{{ $curDeal?->contactRepresentative?->email ?? '' }}</div>
                         </div>
-                        <div class="text-slate-600 text-[11px] truncate">{{ $curDeal?->contactRepresentative?->phone ?? '+919008155288' }}</div>
+                        <div class="text-slate-600 text-[11px] truncate">{{ $curDeal?->contactRepresentative?->phone ?? '' }}</div>
                     </div>
 
                     <!-- Shipping Address Box -->
                     <div class="bg-slate-50/80 rounded-md p-3 border border-slate-100 text-xs text-slate-700 min-h-[82px] flex flex-col justify-between">
                         <div>
-                            <div class="font-bold text-slate-900 truncate">{{ $curDeal?->shippingAddress?->address_line1 ?? $curDeal?->address?->address_line1 ?? '4A/2, Sipcot Industrial Complex' }}</div>
-                            <div class="text-slate-600 mt-0.5">{{ $curDeal?->shippingAddress?->postal_code ?? $curDeal?->address?->postal_code ?? '622002' }}</div>
+                            <div class="font-bold text-slate-900 truncate">{{ $curDeal?->shippingAddress?->address_line1 ?? $curDeal?->address?->address_line1 ?? '-' }}</div>
+                            <div class="text-slate-600 mt-0.5">{{ $curDeal?->shippingAddress?->postal_code ?? $curDeal?->address?->postal_code ?? '' }}</div>
                         </div>
                         <div class="text-slate-600 text-[11px]">{{ $curDeal?->shippingAddress?->city ?? $curDeal?->address?->city ?? '.' }}</div>
                     </div>
                 </div>
 
-                <!-- Row 4: Currency, Dollar Conversion, Incoterms, Customer Order Number (Screenshot 3) -->
+                <!-- Row 4: Currency, Dollar Conversion, Incoterms, Customer Order Number -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 pt-1">
                     <!-- Currency -->
                     <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                         <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Currency *</label>
-                        <select name="currency_id" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                        <select name="{{ $tabKey }}[currency_id]" 
+                                @change="dealCurrencies['{{ $tabKey }}'] = $event.target.value"
+                                class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
                             @foreach($currencies as $curr)
-                                <option value="{{ $curr->id }}" {{ ($curDeal?->currency_id == $curr->id || $curr->description == 'USD') ? 'selected' : '' }}>
+                                <option value="{{ $curr->id }}" {{ ($curDeal?->currency_id == $curr->id || (!$curDeal && $curr->description == 'USD')) ? 'selected' : '' }}>
                                     {{ $curr->description ?? $curr->name }}
                                 </option>
                             @endforeach
-                            @if($currencies->isEmpty())
-                                <option value="1" selected>USD</option>
-                            @endif
                         </select>
                     </div>
 
                     <!-- Dollar Conversion -->
                     <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                         <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Dollar Conversion</label>
-                        <input type="number" step="any" name="dollar_convertion_rate" 
+                        <input type="number" step="any" name="{{ $tabKey }}[dollar_convertion_rate]" 
                                value="{{ $curDeal?->dollar_convertion_rate && $curDeal->dollar_convertion_rate != 1.0 ? $curDeal->dollar_convertion_rate : '' }}" 
                                class="text-xs text-slate-800 w-full bg-transparent border-none focus:outline-none p-0">
                     </div>
@@ -1016,104 +1307,80 @@
                     <!-- Incoterms -->
                     <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                         <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Incoterms *</label>
-                        <input type="text" name="incoterms" 
-                               value="{{ $curDeal?->incoterms ?? 'cif' }}" 
+                        <input type="text" name="{{ $tabKey }}[incoterms]" 
+                               value="{{ $curDeal?->incoterms ?? '' }}" 
                                class="text-xs text-slate-800 w-full bg-transparent border-none focus:outline-none p-0">
                     </div>
 
                     <!-- Customer Order Number -->
                     <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                         <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Customer Order Number</label>
-                        <input type="text" name="external_order_number" 
+                        <input type="text" name="{{ $tabKey }}[external_order_number]" 
                                value="{{ $curDeal?->external_order_number ?? '' }}" 
                                class="text-xs text-slate-800 w-full bg-transparent border-none focus:outline-none p-0">
                     </div>
                 </div>
 
-                <!-- Row 5: Payment type, Payment Terms type, Payment Terms, Advanced Payment (Screenshot 3) -->
+                <!-- Row 5: Payment type, Payment Terms type, Payment Terms, Advanced Payment -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                     <!-- Payment type -->
                     <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                         <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Payment type *</label>
-                        <select name="payment_type_id" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                        <select name="{{ $tabKey }}[payment_type_id]" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                            <option value="">Select payment type</option>
                             @foreach($paymentTypes as $pt)
-                                <option value="{{ $pt->id }}" {{ ($curDeal?->payment_type_id == $pt->id || $pt->description == 'CAD') ? 'selected' : '' }}>
+                                <option value="{{ $pt->id }}" {{ $curDeal?->payment_type_id == $pt->id ? 'selected' : '' }}>
                                     {{ $pt->description }}
                                 </option>
                             @endforeach
-                            @if($paymentTypes->isEmpty())
-                                <option value="1" selected>CAD</option>
-                            @endif
                         </select>
                     </div>
 
                     <!-- Payment Terms type -->
                     <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                         <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Payment Terms type *</label>
-                        <select name="payment_terms_type_id" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                        <select name="{{ $tabKey }}[payment_terms_type_id]" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                            <option value="">Select terms type</option>
                             @foreach($paymentTerms as $ptt)
-                                <option value="{{ $ptt->id }}" {{ ($curDeal?->payment_terms_type_id == $ptt->id || $ptt->description == '%') ? 'selected' : '' }}>
+                                <option value="{{ $ptt->id }}" {{ $curDeal?->payment_terms_type_id == $ptt->id ? 'selected' : '' }}>
                                     {{ $ptt->description }}
                                 </option>
                             @endforeach
-                            @if($paymentTerms->isEmpty())
-                                <option value="1" selected>%</option>
-                            @endif
                         </select>
                     </div>
 
                     <!-- Payment Terms -->
                     <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                         <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Payment Terms *</label>
-                        <input type="text" name="payment_terms" 
-                               value="{{ $curDeal?->payment_terms ?? '100 %' }}" 
+                        <input type="text" name="{{ $tabKey }}[payment_terms]" 
+                               value="{{ $curDeal?->payment_terms ?? '' }}" 
                                class="text-xs text-slate-800 w-full bg-transparent border-none focus:outline-none p-0">
                     </div>
 
                     <!-- Advanced Payment -->
                     <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                         <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Advanced Payment</label>
-                        <input type="number" step="any" name="advanced_payment" 
+                        <input type="number" step="any" name="{{ $tabKey }}[advanced_payment]" 
                                value="{{ $curDeal?->advanced_payment ?? '' }}" 
                                class="text-xs text-slate-800 w-full bg-transparent border-none focus:outline-none p-0">
                     </div>
                 </div>
 
-                <!-- Row 6: Notes (Screenshot 3) -->
+                <!-- Row 6: Notes -->
                 <div>
                     <div class="relative border border-slate-300 rounded-md px-3 pt-2 pb-2 bg-white">
                         <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Notes</label>
-                        <textarea name="notes" rows="3" 
+                        <textarea name="{{ $tabKey }}[notes]" rows="3" 
                                   class="w-full text-xs text-slate-800 font-normal bg-transparent border-none focus:outline-none p-0 pt-1 resize-y leading-relaxed">{{ $curDeal?->notes ?? '' }}</textarea>
                     </div>
                 </div>
 
-                <!-- Products Table Section (Screenshot 3) -->
+                <!-- Products Table Section (Exact React ProductTable.js + AddProduct.js + DealForm.js) -->
                 <div class="pt-2">
                     <div class="flex items-center gap-2 mb-3">
                         <span class="material-icons-outlined text-slate-700 text-lg">table_chart</span>
                         <h4 class="text-sm font-semibold text-slate-800">Products</h4>
                     </div>
-
-                    @php
-                        $dealProducts = $curDeal?->products ?? collect();
-                        if ($dealProducts->isEmpty()) {
-                            $dealProducts = collect([(object)[
-                                'id' => 1,
-                                'product' => (object)['name' => 'Zinc Dross', 'uom' => 'MT'],
-                                'quantity' => 20.000,
-                                'uom' => 'MT',
-                                'rate' => 123.00,
-                                'premium' => 0,
-                                'total_price' => 2460.00,
-                                'pricing_type' => 'CUSTOM',
-                                'associated_contract_id' => null,
-                            ]]);
-                        }
-                        $totalQty = $dealProducts->sum('quantity');
-                        $totalAmount = $dealProducts->sum('total_price');
-                        $currencySymbol = $curDeal?->currency?->description ?? 'USD';
-                    @endphp
 
                     <div class="border border-slate-200 rounded-md overflow-hidden bg-white shadow-2xs">
                         <div class="overflow-x-auto">
@@ -1126,69 +1393,298 @@
                                         <th class="py-2.5 px-4 font-semibold">U. Price</th>
                                         <th class="py-2.5 px-4 font-semibold">Total</th>
                                         <th class="py-2.5 px-4 font-semibold">Pricing type</th>
-                                        <th class="py-2.5 px-4 font-semibold">Contract</th>
+                                        <th class="py-2.5 px-4 font-semibold" x-show="'{{ $tabKey }}' === 'selling' && contractType === 'SELL'">Contract</th>
                                         <th class="py-2.5 px-4 font-semibold text-right">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-100 text-slate-800">
-                                    @foreach($dealProducts as $p)
-                                    <tr class="hover:bg-slate-50/60 transition">
-                                        <td class="py-3 px-4 font-medium text-slate-900 whitespace-nowrap">
-                                            {{ $p->product?->name ?? 'Zinc Dross' }}
-                                        </td>
-                                        <td class="py-3 px-4 font-normal whitespace-nowrap">
-                                            {{ number_format($p->quantity ?? 20, 3) }}
-                                        </td>
-                                        <td class="py-3 px-4 font-normal whitespace-nowrap">
-                                            {{ $p->uom ?? $p->product?->uom ?? 'MT' }}
-                                        </td>
-                                        <td class="py-3 px-4 font-normal whitespace-nowrap">
-                                            {{ $currencySymbol }} {{ number_format(($p->rate ?? 123) + ($p->premium ?? 0), 2) }}
-                                        </td>
-                                        <td class="py-3 px-4 font-normal whitespace-nowrap">
-                                            {{ $currencySymbol }} {{ number_format($p->total_price ?? (($p->quantity ?? 20) * ($p->rate ?? 123)), 2) }}
-                                        </td>
-                                        <td class="py-3 px-4 font-normal uppercase whitespace-nowrap">
-                                            {{ $p->pricing_type ?? 'CUSTOM' }}
-                                        </td>
-                                        <td class="py-3 px-4 font-medium whitespace-nowrap text-amber-600">
-                                            {{ $p->associated_contract_id ? 'COMPLETE' : 'PENDING' }}
-                                        </td>
-                                        <td class="py-3 px-4 text-right whitespace-nowrap">
-                                            <button type="button" class="text-slate-400 hover:text-slate-600 p-1 transition" title="Edit">
-                                                <span class="material-icons text-base">edit</span>
-                                            </button>
-                                            <button type="button" class="text-slate-400 hover:text-rose-600 p-1 transition ml-1" title="Delete">
-                                                <span class="material-icons text-base">delete</span>
-                                            </button>
+                                    <template x-for="(p, idx) in dealProducts['{{ $tabKey }}']" :key="p.id || p.temporaryId || idx">
+                                        <tr class="hover:bg-slate-50/60 transition">
+                                            <td class="py-3 px-4 font-medium text-slate-900 whitespace-nowrap" x-text="p.product_name || 'Product'"></td>
+                                            <td class="py-3 px-4 font-normal whitespace-nowrap" x-text="formatQty(p.quantity)"></td>
+                                            <td class="py-3 px-4 font-normal whitespace-nowrap" x-text="p.uom || 'MT'"></td>
+                                            <td class="py-3 px-4 font-normal whitespace-nowrap" x-text="getCurrencyCode('{{ $tabKey }}') + ' ' + formatMoney((parseFloat(p.rate) || 0) + (parseFloat(p.premium) || 0))"></td>
+                                            <td class="py-3 px-4 font-normal whitespace-nowrap" x-text="getCurrencyCode('{{ $tabKey }}') + ' ' + formatMoney(p.total_price)"></td>
+                                            <td class="py-3 px-4 font-normal uppercase whitespace-nowrap" x-text="p.pricing_type || 'CUSTOM'"></td>
+                                            <td class="py-3 px-4 font-medium whitespace-nowrap text-amber-600" 
+                                                x-show="'{{ $tabKey }}' === 'selling' && contractType === 'SELL'"
+                                                x-text="p.associated_contract_id ? 'COMPLETE' : 'PENDING'"></td>
+                                            <td class="py-3 px-4 text-right whitespace-nowrap">
+                                                <button type="button" 
+                                                        @click="openEditProduct('{{ $tabKey }}', idx)" 
+                                                        class="text-slate-400 hover:text-indigo-600 p-1 transition cursor-pointer" 
+                                                        title="Edit">
+                                                    <span class="material-icons text-base">edit</span>
+                                                </button>
+                                                <button type="button" 
+                                                        @click="confirmDeleteProduct('{{ $tabKey }}', idx)" 
+                                                        class="text-slate-400 hover:text-rose-600 p-1 transition ml-1 cursor-pointer" 
+                                                        title="Delete">
+                                                    <span class="material-icons text-base">delete</span>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                    <tr x-show="(dealProducts['{{ $tabKey }}'] || []).length === 0">
+                                        <td :colspan="('{{ $tabKey }}' === 'selling' && contractType === 'SELL') ? 8 : 7" class="py-6 text-center text-slate-400 text-xs">
+                                            No products added yet.
                                         </td>
                                     </tr>
-                                    @endforeach
                                 </tbody>
                             </table>
                         </div>
 
-                        <!-- Table Footer Total Bar (Screenshot 3) -->
+                        <!-- Table Footer Total Bar -->
                         <div class="bg-slate-50 border-t border-slate-200 px-4 py-3 flex items-center justify-between text-xs font-semibold text-slate-800">
                             <div class="flex items-center gap-2">
                                 <span class="font-bold text-slate-900">Total Qty:</span>
-                                <span>{{ number_format($totalQty, 3) }}</span>
+                                <span x-text="formatQty(getTotalQty('{{ $tabKey }}'))"></span>
                             </div>
                             <div class="flex items-center gap-2 pr-24">
                                 <span class="font-bold text-slate-900">Total:</span>
-                                <span>{{ $currencySymbol }} {{ number_format($totalAmount, 2) }}</span>
+                                <span x-text="getCurrencyCode('{{ $tabKey }}') + ' ' + formatMoney(getTotalAmount('{{ $tabKey }}'))"></span>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Add Product Button (Screenshot 3) -->
+                    <!-- Add Product / Cancel Button -->
                     <div class="mt-3">
-                        <button type="button" class="inline-flex items-center gap-1.5 bg-[#0284c7] hover:bg-[#0369a1] text-white px-4 py-1.5 rounded-full text-xs font-semibold shadow-2xs transition cursor-pointer">
-                            Add Product
+                        <button type="button" 
+                                @click="toggleAddProductForm('{{ $tabKey }}')"
+                                class="inline-flex items-center justify-center min-w-[136px] bg-[#0284c7] hover:bg-[#0369a1] text-white px-4 py-1.5 rounded-full text-xs font-semibold shadow-2xs transition cursor-pointer">
+                            <span x-text="productFormOpen['{{ $tabKey }}'] ? 'Cancel' : 'Add Product'"></span>
                         </button>
+                    </div>
+
+                    <!-- Inline Add / Edit Product Form (Exact match to React DealForm.js + AddProduct.js) -->
+                    <div x-show="productFormOpen['{{ $tabKey }}']" x-transition class="mt-5 mb-4 p-4 sm:p-5 bg-slate-50/60 border border-slate-200 rounded-xl space-y-4" x-cloak>
+                        <div class="flex items-center gap-2 pb-1">
+                            <span class="material-icons-outlined text-slate-700 text-lg">person_outline</span>
+                            <h5 class="text-sm font-semibold text-slate-800" x-text="editingProductIdx['{{ $tabKey }}'] !== null ? 'Edit product' : 'Add product'"></h5>
+                        </div>
+
+                        <!-- Priority Warning Banner (React AddProduct.js lines 181-192) -->
+                        <div x-show="(priorityWarnings['{{ $tabKey }}'] || []).length > 0 && productForm['{{ $tabKey }}'].product_id"
+                             class="bg-amber-200/80 border border-amber-300 text-amber-950 p-3.5 rounded-md text-xs space-y-1.5">
+                            <div class="font-bold">There are previously registered sales contracts awaiting purchase contracts</div>
+                            <ul class="list-disc pl-5 space-y-0.5">
+                                <template x-for="oc in priorityWarnings['{{ $tabKey }}']" :key="oc">
+                                    <li x-text="oc"></li>
+                                </template>
+                            </ul>
+                        </div>
+
+                        <!-- Row 1: Product, Status, Contract of Purchase (if SELL) -->
+                        <div class="grid grid-cols-1 gap-4" :class="('{{ $tabKey }}' === 'selling' && contractType === 'SELL') ? 'sm:grid-cols-3' : 'sm:grid-cols-2'">
+                            <!-- Product -->
+                            <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
+                                <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Product</label>
+                                <select x-model="productForm['{{ $tabKey }}'].product_id"
+                                        @change="onProductSelectChange('{{ $tabKey }}')"
+                                        class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                                    <option value="">Select a product</option>
+                                    <template x-for="prodOpt in getSelectableProducts('{{ $tabKey }}')" :key="prodOpt.id">
+                                        <option :value="prodOpt.id" x-text="prodOpt.name" :selected="String(prodOpt.id) === String(productForm['{{ $tabKey }}'].product_id)"></option>
+                                    </template>
+                                </select>
+                            </div>
+
+                            <!-- Status -->
+                            <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
+                                <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Status</label>
+                                <select x-model="productForm['{{ $tabKey }}'].status"
+                                        class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                                    <option value="IN_PROGRESS">In progress</option>
+                                    <option value="STORED">Stored</option>
+                                </select>
+                            </div>
+
+                            <!-- Contract of Purchase (only for SELL contracts under Selling to tab) -->
+                            <div x-show="'{{ $tabKey }}' === 'selling' && contractType === 'SELL'"
+                                 class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
+                                <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Contract of Purchase</label>
+                                <select x-model="productForm['{{ $tabKey }}'].associated_contract_id"
+                                        class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer truncate">
+                                    <option value="">Select a contract of purchase</option>
+                                    <template x-for="assoc in getAssociationOptions('{{ $tabKey }}')" :key="assoc.id">
+                                        <option :value="assoc.id" 
+                                                x-text="assoc.orderCode + ' - ' + assoc.purchaseName"
+                                                :selected="String(assoc.id) === String(productForm['{{ $tabKey }}'].associated_contract_id)"></option>
+                                    </template>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Description -->
+                        <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                            <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Description</label>
+                            <textarea rows="3" x-model="productForm['{{ $tabKey }}'].description"
+                                      class="w-full text-xs text-slate-800 font-normal bg-transparent border-none focus:outline-none p-0 pt-0.5 resize-y"></textarea>
+                        </div>
+
+                        <!-- Additional description -->
+                        <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                            <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Additional description</label>
+                            <textarea rows="2" x-model="productForm['{{ $tabKey }}'].add_description"
+                                      class="w-full text-xs text-slate-800 font-normal bg-transparent border-none focus:outline-none p-0 pt-0.5 resize-y"></textarea>
+                        </div>
+
+                        <!-- Buyer-only Quality & Packing -->
+                        @if($tabKey === 'buying')
+                        <div class="space-y-4">
+                            <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
+                                <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Quality</label>
+                                <input type="text" x-model="productForm['{{ $tabKey }}'].quality"
+                                       class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                            </div>
+                            <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
+                                <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Packing</label>
+                                <input type="text" x-model="productForm['{{ $tabKey }}'].packing"
+                                       class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                            </div>
+                        </div>
+                        @endif
+
+                        <!-- Quantity -->
+                        <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
+                            <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none"
+                                   x-text="'Quantity (' + (productForm['{{ $tabKey }}'].uom || '') + ')'"></label>
+                            <input type="number" step="any" x-model="productForm['{{ $tabKey }}'].quantity"
+                                   @input="recalcFormTotal('{{ $tabKey }}')"
+                                   class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                        </div>
+
+                        <!-- Net Weight / Gross Weight + Price Description -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div class="space-y-4">
+                                <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
+                                    <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none"
+                                           x-text="'Net Weight (' + (productForm['{{ $tabKey }}'].uom || '') + ')'"></label>
+                                    <input type="number" step="any" x-model="productForm['{{ $tabKey }}'].net_weight"
+                                           class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                                </div>
+                                <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
+                                    <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none"
+                                           x-text="'Gross Weight (' + (productForm['{{ $tabKey }}'].uom || '') + ')'"></label>
+                                    <input type="number" step="any" x-model="productForm['{{ $tabKey }}'].gross_weight"
+                                           class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                                </div>
+                            </div>
+                            <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white flex flex-col">
+                                <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Price Description</label>
+                                <textarea rows="5" x-model="productForm['{{ $tabKey }}'].price_description"
+                                          class="w-full flex-1 text-xs text-slate-800 font-normal bg-transparent border-none focus:outline-none p-0 pt-0.5 resize-y"></textarea>
+                            </div>
+                        </div>
+
+                        <!-- Stage-conditional Quantity Collected / Shipped / Received -->
+                        @if($tabKey === 'buying')
+                        <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 min-h-[46px] flex items-center"
+                             :class="canEditQuantityCollected() ? 'bg-white' : 'bg-slate-100 text-slate-400'">
+                            <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none rounded"
+                                   x-text="'Quantity Collected (' + (productForm['{{ $tabKey }}'].uom || '') + ')'"></label>
+                            <input type="number" step="any" x-model="productForm['{{ $tabKey }}'].quantity_collected"
+                                   :disabled="!canEditQuantityCollected()"
+                                   class="w-full text-xs bg-transparent border-none focus:outline-none p-0 disabled:cursor-not-allowed">
+                        </div>
+                        @else
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 min-h-[46px] flex items-center"
+                                 :class="canEditQuantityShipped() ? 'bg-white' : 'bg-slate-100 text-slate-400'">
+                                <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none rounded"
+                                       x-text="'Quantity Shipped (' + (productForm['{{ $tabKey }}'].uom || '') + ')'"></label>
+                                <input type="number" step="any" x-model="productForm['{{ $tabKey }}'].quantity_shipped"
+                                       :disabled="!canEditQuantityShipped()"
+                                       class="w-full text-xs bg-transparent border-none focus:outline-none p-0 disabled:cursor-not-allowed">
+                            </div>
+                            <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 min-h-[46px] flex items-center"
+                                 :class="canEditQuantityReceived() ? 'bg-white' : 'bg-slate-100 text-slate-400'">
+                                <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none rounded"
+                                       x-text="'Quantity Received (' + (productForm['{{ $tabKey }}'].uom || '') + ')'"></label>
+                                <input type="number" step="any" x-model="productForm['{{ $tabKey }}'].quantity_received"
+                                       :disabled="!canEditQuantityReceived()"
+                                       class="w-full text-xs bg-transparent border-none focus:outline-none p-0 disabled:cursor-not-allowed">
+                            </div>
+                        </div>
+                        @endif
+
+                        <!-- Pricing Type -->
+                        <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
+                            <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Pricing Type</label>
+                            <select x-model="productForm['{{ $tabKey }}'].pricing_type"
+                                    @change="onPricingTypeChange('{{ $tabKey }}')"
+                                    class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                                <option value="CUSTOM">CUSTOM</option>
+                                <option value="LME">LME</option>
+                            </select>
+                        </div>
+
+                        <!-- LME Conditional Fields (React AddProduct.js lines 465-572) -->
+                        <div x-show="productForm['{{ $tabKey }}'].pricing_type === 'LME'" class="space-y-4">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
+                                    <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Start Date</label>
+                                    <input type="date" x-model="productForm['{{ $tabKey }}'].start_date"
+                                           @change="updateLmePriceDescription('{{ $tabKey }}')"
+                                           class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                                </div>
+                                <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
+                                    <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">End Date</label>
+                                    <input type="date" x-model="productForm['{{ $tabKey }}'].end_date"
+                                           @change="updateLmePriceDescription('{{ $tabKey }}')"
+                                           class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
+                                    <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">LME Price</label>
+                                    <input type="number" step="any" x-model="productForm['{{ $tabKey }}'].lme_price"
+                                           @input="recalcLmeRate('{{ $tabKey }}')"
+                                           class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                                </div>
+                                <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
+                                    <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">LME Pricing %</label>
+                                    <input type="number" step="any" x-model="productForm['{{ $tabKey }}'].lme_price_percentage"
+                                           @input="recalcLmeRate('{{ $tabKey }}')"
+                                           class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Rate & Premium -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 min-h-[46px] flex items-center"
+                                 :class="productForm['{{ $tabKey }}'].pricing_type === 'CUSTOM' ? 'bg-white' : 'bg-slate-100 text-slate-500'">
+                                <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none rounded">Rate</label>
+                                <input type="number" step="any" x-model="productForm['{{ $tabKey }}'].rate"
+                                       :disabled="productForm['{{ $tabKey }}'].pricing_type !== 'CUSTOM'"
+                                       @input="recalcFormTotal('{{ $tabKey }}')"
+                                       class="w-full text-xs bg-transparent border-none focus:outline-none p-0 disabled:cursor-not-allowed">
+                            </div>
+                            <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
+                                <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Premium</label>
+                                <input type="number" step="any" x-model="productForm['{{ $tabKey }}'].premium"
+                                       @input="recalcFormTotal('{{ $tabKey }}')"
+                                       class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                            </div>
+                        </div>
+
+                        <!-- Total Price & Save Product Button -->
+                        <div class="flex items-center justify-between pt-2">
+                            <div class="text-xs font-medium text-slate-700 flex items-center gap-2">
+                                <span class="font-semibold">Total Price:</span>
+                                <span x-text="getCurrencyCode('{{ $tabKey }}') + ' ' + formatMoney((parseFloat(productForm['{{ $tabKey }}'].quantity) || 0) * ((parseFloat(productForm['{{ $tabKey }}'].rate) || 0) + (parseFloat(productForm['{{ $tabKey }}'].premium) || 0)))"></span>
+                            </div>
+                            <button type="button" 
+                                    @click="saveProductItem('{{ $tabKey }}')"
+                                    class="px-5 py-1.5 bg-[#7c3aed] hover:bg-[#6d28d9] text-white rounded-full text-xs font-semibold shadow-xs transition cursor-pointer">
+                                Save Product
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
+            @endforeach
         </div>
 
         <!-- Horizontal Divider Line & Weight Tolerance (Screenshot 4: only under Selling tab) -->
@@ -1752,6 +2248,35 @@
         </div>
         <div class="flex-1 overflow-y-auto bg-slate-100 flex justify-center custom-scrollbar">
             <div class="p-10 border-dashed border border-gray-400 bg-white m-10 w-fit shadow-xs shrink-0" x-html="selectedVersionHtml || ''"></div>
+        </div>
+    </div>
+
+    <!-- CONFIRM DELETE PRODUCT MODAL (Matching exact React DialogMeta in DealForm.js) -->
+    <div x-show="confirmDeleteProductModal"
+         class="fixed inset-0 z-80 overflow-y-auto flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
+         style="display: none;"
+         @keydown.escape.window="confirmDeleteProductModal = false; productToDelete = null;"
+         x-cloak>
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200/90 max-w-md w-full p-6 space-y-4"
+             @click.outside="confirmDeleteProductModal = false; productToDelete = null;">
+            <div>
+                <h3 class="text-lg font-bold text-slate-800 tracking-tight">Confirmation</h3>
+            </div>
+            <div class="text-sm text-slate-600">
+                <p x-text="productToDelete ? ('Do you want to delete ' + productToDelete.name + '?') : ''"></p>
+            </div>
+            <div class="flex items-center justify-end gap-3 pt-3">
+                <button type="button"
+                        @click="executeDeleteProduct()"
+                        class="px-4 py-1.5 text-sm font-semibold text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50/60 rounded-md transition cursor-pointer">
+                    Yes
+                </button>
+                <button type="button"
+                        @click="confirmDeleteProductModal = false; productToDelete = null;"
+                        class="px-4 py-1.5 text-sm font-semibold text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50/60 rounded-md transition cursor-pointer">
+                    No
+                </button>
+            </div>
         </div>
     </div>
 </form>
