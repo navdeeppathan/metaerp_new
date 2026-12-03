@@ -51,15 +51,17 @@ class WebSearchController extends Controller
         ]);
 
         if ($request->filled('q') || $request->filled('search')) {
-            $searchTerm = $request->input('q', $request->input('search'));
+            $searchTerm = trim((string) $request->input('q', $request->input('search')));
             $query->where(function($sub) use ($searchTerm) {
                 $sub->where('order_code', 'like', "%{$searchTerm}%")
-                    ->orWhere('orderCode', 'like', "%{$searchTerm}%")
                     ->orWhere('customer_purchase_order', 'like', "%{$searchTerm}%")
                     ->orWhere('description', 'like', "%{$searchTerm}%")
-                    ->orWhere('orderDescription', 'like', "%{$searchTerm}%")
+                    ->orWhere('proforma_invoice_number_formatted', 'like', "%{$searchTerm}%")
+                    ->orWhere('commercial_invoice_number_formatted', 'like', "%{$searchTerm}%")
                     ->orWhereHas('purchase.contact', fn($c) => $c->where('name', 'like', "%{$searchTerm}%"))
-                    ->orWhereHas('sale.contact', fn($c) => $c->where('name', 'like', "%{$searchTerm}%"));
+                    ->orWhereHas('sale.contact', fn($c) => $c->where('name', 'like', "%{$searchTerm}%"))
+                    ->orWhereHas('purchase.metaCompany', fn($c) => $c->where('name', 'like', "%{$searchTerm}%"))
+                    ->orWhereHas('sale.metaCompany', fn($c) => $c->where('name', 'like', "%{$searchTerm}%"));
             });
         }
 
@@ -83,17 +85,11 @@ class WebSearchController extends Controller
         }
 
         if ($fromDate) {
-            $query->where(function($dq) use ($fromDate) {
-                $dq->where('due_date', '>=', $fromDate)
-                   ->orWhere('date', '>=', $fromDate);
-            });
+            $query->where('due_date', '>=', $fromDate);
         }
 
         if ($toDate) {
-            $query->where(function($dq) use ($toDate) {
-                $dq->where('due_date', '<=', $toDate)
-                   ->orWhere('date', '<=', $toDate);
-            });
+            $query->where('due_date', '<=', $toDate);
         }
 
         $perPage = (int) ($request->input('per_page') ?? $request->input('perPage') ?? $request->input('rowsPerPage') ?? $request->input('size') ?? 10);

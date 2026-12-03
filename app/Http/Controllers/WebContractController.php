@@ -72,10 +72,24 @@ class WebContractController extends Controller
             'sale.metaCompany', 'sale.contact', 'sale.products.product', 'sale.products.associatedContract',
             'checklists.checkitems', 'comments'
         ])
-        ->where('active', true)
-        ->where('status', '!=', 'CANCELLED')
+        ->where('status', 'OPEN')
         ->orderBy('id', 'desc')
         ->get();
+
+        // Match Java ModelService.buildModelJson & React boardSlice company permission scoping
+        $authUser = Auth::user();
+        if ($authUser && !$authUser->isSuperAdmin()) {
+            $userCompanies = $authUser->getAccessibleCompanies('CONTRACT');
+            $contracts = $contracts->filter(function ($c) use ($userCompanies) {
+                if ($c->purchase && $c->purchase->meta_company_id && !in_array((int)$c->purchase->meta_company_id, $userCompanies, true)) {
+                    return false;
+                }
+                if ($c->sale && $c->sale->meta_company_id && !in_array((int)$c->sale->meta_company_id, $userCompanies, true)) {
+                    return false;
+                }
+                return true;
+            })->values();
+        }
 
         $companies = Company::with('bankAccounts')->where('active', true)->get();
         $contacts = Contact::with(['addresses.representatives'])->where('active', true)->get();
@@ -533,6 +547,7 @@ class WebContractController extends Controller
             try {
                 $contract = Contract::findOrFail($contractId);
                 $contract->stage_id = $stageId;
+                $contract->stage_contract_id = $stageId;
                 $contract->save();
                 if ($request->wantsJson() || $request->ajax()) {
                     return response()->json([

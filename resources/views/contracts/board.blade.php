@@ -86,7 +86,7 @@
     <div class="flex gap-4 overflow-x-auto pb-6 pt-1 items-start min-h-[calc(100vh-220px)] select-none">
         @forelse($stages as $stage)
         @php
-            $stageContracts = $contracts->where('stage_id', $stage->id);
+            $stageContracts = $contracts->filter(fn($c) => ($c->stage_contract_id ?: $c->stage_id) == $stage->id);
         @endphp
         <div class="shrink-0 w-72 bg-[#f8fafc] rounded-xl p-3 flex flex-col max-h-[calc(100vh-230px)] transition-all duration-150 border border-transparent"
              :class="dropTargetStageId == {{ $stage->id }} ? 'border-2 border-dashed !border-indigo-500 bg-indigo-50/50' : 'border-slate-200/60'"
@@ -108,9 +108,20 @@
             <div class="flex-1 overflow-y-auto space-y-3 pr-0.5 min-h-[140px]" id="column-stage-{{ $stage->id }}">
                 @forelse($stageContracts as $contract)
                 @php
-                    $companyName = $contract->type == 'BUY' 
-                        ? ($contract->purchase?->metaCompany?->name ?? 'MetaZn LTD') 
-                        : ($contract->sale?->metaCompany?->name ?? 'Metaenterprices LTD');
+                    $companyName = $contract->purchase?->metaCompany?->name
+                        ?? $contract->sale?->metaCompany?->name
+                        ?? '';
+                    $purchaseContactName = $contract->purchase?->contact?->name ?? '';
+                    $saleContactName = $contract->sale?->contact?->name ?? '';
+                    $purchaseCodes = $contract->type == 'SELL' ? ($contract->purchaseContractCodes ?? collect()) : collect();
+                    $searchHaystack = strtolower(trim(implode(' ', array_filter([
+                        $contract->orderCode ?? '',
+                        $companyName,
+                        $purchaseContactName,
+                        $saleContactName,
+                        $purchaseCodes->implode(' '),
+                        $contract->description ?? '',
+                    ]))));
                     
                     $payColor = 'text-[#D32F2F]';
                     $bPay = $contract->purchase?->paymentStatus ?? $contract->buyerContract?->paymentStatus ?? null;
@@ -128,7 +139,8 @@
                      data-stage-id="{{ $stage->id }}"
                      data-order-code="{{ strtolower($contract->orderCode ?? '') }}"
                      data-company="{{ strtolower($companyName) }}"
-                     x-show="matchesSearch('{{ strtolower($contract->orderCode ?? '') }}', '{{ strtolower($companyName) }}')"
+                     data-search="{{ $searchHaystack }}"
+                     x-show="matchesSearch($el.dataset.search || '')"
                      @click="openCardModal({{ $contract->id }})"
                      @dragstart="onDragStart($event, {{ $contract->id }}, {{ $stage->id }}, '{{ addslashes($contract->orderCode ?? '') }}')"
                      @dragend="onDragEnd($event)">
@@ -1533,10 +1545,10 @@ function kanbanBoard() {
             }
         },
 
-        matchesSearch(code, company) {
+        matchesSearch(haystack) {
             if (!this.searchQuery) return true;
             const q = this.searchQuery.toLowerCase().trim();
-            return code.includes(q) || company.includes(q);
+            return (haystack || '').includes(q);
         },
 
         onDragStart(event, contractId, stageId, orderCode) {

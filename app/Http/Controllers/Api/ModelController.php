@@ -40,13 +40,23 @@ class ModelController extends BaseApiController
             'members',
             'tags'
         ])
-        ->where('active', true)
-        ->where(function ($q) {
-            $q->whereNull('status')
-              ->orWhere('status', 'OPEN')
-              ->orWhere('status', '!=', 'CANCELLED');
-        })
+        ->where('status', 'OPEN')
+        ->orderBy('id', 'desc')
         ->get();
+
+        $authUser = $request->user();
+        if ($authUser && !$authUser->isSuperAdmin()) {
+            $userCompanies = $authUser->getAccessibleCompanies('CONTRACT');
+            $contracts = $contracts->filter(function ($c) use ($userCompanies) {
+                if ($c->purchase && $c->purchase->meta_company_id && !in_array((int)$c->purchase->meta_company_id, $userCompanies, true)) {
+                    return false;
+                }
+                if ($c->sale && $c->sale->meta_company_id && !in_array((int)$c->sale->meta_company_id, $userCompanies, true)) {
+                    return false;
+                }
+                return true;
+            })->values();
+        }
 
         $stagesData = [];
         $orderedStages = $model->stages->sortBy('position')->values();
