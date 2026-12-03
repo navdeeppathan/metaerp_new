@@ -15,6 +15,7 @@ use App\Models\PackType;
 use App\Models\PaymentType;
 use App\Models\PaymentTermsType;
 use App\Models\Comment;
+use App\Models\Checklist;
 use App\Models\Checkitem;
 use App\Models\Template;
 use App\Models\Log;
@@ -165,11 +166,25 @@ class WebContractController extends Controller
 
         $invoiceDiff = $this->docService->getInvoiceDifference($contract);
 
+        $contract->loadMissing(['sale.products.associatedContract.purchase.contact', 'sale.products.associatedContract.purchase.metaCompany']);
         $associationCandidatesByProduct = [];
         if ($contract->type === 'SELL' && $contract->sale && $contract->sale->products) {
             foreach ($contract->sale->products as $dp) {
                 if ($dp->product_id && !isset($associationCandidatesByProduct[$dp->product_id])) {
                     $associationCandidatesByProduct[$dp->product_id] = $this->getAssociationCandidatesForProduct((int) $dp->product_id);
+                }
+                if ($dp->product_id && $dp->associated_contract_id && $dp->associatedContract) {
+                    $existingIds = array_column($associationCandidatesByProduct[$dp->product_id], 'id');
+                    if (!in_array((int) $dp->associated_contract_id, array_map('intval', $existingIds), true)) {
+                        $ac = $dp->associatedContract;
+                        array_unshift($associationCandidatesByProduct[$dp->product_id], [
+                            'id' => $ac->id,
+                            'orderCode' => $ac->order_code ?? $ac->orderCode,
+                            'purchaseName' => $ac->purchase?->contact?->name ?? '',
+                            'metaCompanyName' => $ac->purchase?->metaCompany?->name ?? '',
+                            'status' => $ac->status ?? 'CLOSED',
+                        ]);
+                    }
                 }
             }
         }
@@ -203,6 +218,7 @@ class WebContractController extends Controller
                 'orderCode' => $c->order_code ?? $c->orderCode,
                 'purchaseName' => $c->purchase?->contact?->name ?? '',
                 'metaCompanyName' => $c->purchase?->metaCompany?->name ?? '',
+                'status' => $c->status ?? 'OPEN',
             ];
         })->values()->all();
     }
@@ -255,13 +271,13 @@ class WebContractController extends Controller
                     $contract->weight_tolerance = $wt !== '' && $wt !== null ? (float) $wt : null;
                 }
                 if ($request->has('mode_of_transport') || $request->has('modeOfTransport')) {
-                    $contract->mode_of_transport = $request->input('mode_of_transport') ?: $request->input('modeOfTransport');
+                    $contract->mode_of_transport = $request->input('mode_of_transport') ?? $request->input('modeOfTransport');
                 }
                 if ($request->has('port_of_loading') || $request->has('portOfLoading')) {
-                    $contract->port_of_loading = $request->input('port_of_loading') ?: $request->input('portOfLoading');
+                    $contract->port_of_loading = $request->input('port_of_loading') ?? $request->input('portOfLoading');
                 }
                 if ($request->has('port_of_delivery') || $request->has('portOfDelivery')) {
-                    $contract->port_of_delivery = $request->input('port_of_delivery') ?: $request->input('portOfDelivery');
+                    $contract->port_of_delivery = $request->input('port_of_delivery') ?? $request->input('portOfDelivery');
                 }
                 if ($request->has('loading_date') || $request->has('loadingDate')) {
                     $rawLoad = $request->input('loading_date') ?: $request->input('loadingDate');
@@ -321,6 +337,42 @@ class WebContractController extends Controller
                 }
 
                 $contract->save();
+
+                // Sync Labels, Members, and Checklists when submitted from Card Modal
+                if ($request->boolean('from_card_modal')) {
+                    if (Schema::hasTable('contract_tags') && Schema::hasColumn('contract_tags', 'contract_id')) {
+                        $labels = $request->input('labels', []);
+                        DB::table('contract_tags')->where('contract_id', $contract->id)->delete();
+                        if (is_array($labels)) {
+                            foreach (array_unique(array_filter($labels)) as $tag) {
+                                DB::table('contract_tags')->insert([
+                                    'contract_id' => $contract->id,
+                                    'tags' => (string) $tag,
+                                ]);
+                            }
+                        }
+                    }
+
+                    if (Schema::hasTable('contract_member_ids') && Schema::hasColumn('contract_member_ids', 'contract_id')) {
+                        $memberIds = $request->input('member_ids', []);
+                        DB::table('contract_member_ids')->where('contract_id', $contract->id)->delete();
+                        if (is_array($memberIds)) {
+                            foreach (array_unique(array_filter($memberIds)) as $mId) {
+                                DB::table('contract_member_ids')->insert([
+                                    'contract_id' => $contract->id,
+                                    'member_ids' => (int) $mId,
+                                ]);
+                            }
+                        }
+                    }
+
+                    if ($request->has('checklists_json') && Schema::hasTable('checklists') && Schema::hasTable('checkitems')) {
+                        $checklistsData = json_decode($request->input('checklists_json', '[]'), true);
+                        if (is_array($checklistsData)) {
+                            $this->syncModalChecklists($contract, $checklistsData);
+                        }
+                    }
+                }
 
                 $this->auditService->register('CONTRACT', $contract->id, 'UPDATED', json_encode($request->all()));
 
@@ -435,10 +487,9 @@ class WebContractController extends Controller
                 ? (float) $item['lme_price'] : null;
             $lmePct = ($pricingType === 'LME' && isset($item['lme_price_percentage']) && $item['lme_price_percentage'] !== '' && $item['lme_price_percentage'] !== null)
                 ? (float) $item['lme_price_percentage'] : null;
-            $rate = (float) ($item['rate'] ?? 0);
-            if ($pricingType === 'LME' && $lmePrice !== null && $lmePct !== null) {
-                $rate = ($lmePrice * $lmePct) / 100.0;
-            }
+            $rate = (isset($item['rate']) && $item['rate'] !== '' && $item['rate'] !== null)
+                ? (float) $item['rate']
+                : (($pricingType === 'LME' && $lmePrice !== null && $lmePct !== null) ? (($lmePrice * $lmePct) / 100.0) : 0.0);
             $premium = isset($item['premium']) && $item['premium'] !== '' && $item['premium'] !== null ? (float) $item['premium'] : 0.0;
             $totalPrice = round($qty * ($rate + $premium), 2);
 
@@ -446,31 +497,34 @@ class WebContractController extends Controller
             $contractOrderCode = null;
             if ($isSale && $contract->type === 'SELL' && !empty($item['associated_contract_id'])) {
                 $assocId = (int) $item['associated_contract_id'];
+                $isSameExistingAssociation = ($existingId !== null && (int) $dp->associated_contract_id === $assocId);
                 $assocContract = Contract::with(['purchase.products'])->find($assocId);
                 if (!$assocContract) {
                     throw new \RuntimeException("Associated purchase contract #{$assocId} was not found.");
                 }
-                if ($assocContract->status !== 'OPEN') {
+                if (!$isSameExistingAssociation && $assocContract->status !== 'OPEN') {
                     throw new \RuntimeException("Contract {$assocContract->order_code} is not OPEN and cannot be associated.");
                 }
-                $purchaseTotalQty = $assocContract->purchase?->products
-                    ? $assocContract->purchase->products->where('product_id', $productId)->sum('quantity')
-                    : 0;
-                if ($purchaseTotalQty <= 0) {
-                    throw new \RuntimeException("Cannot associate: Contract {$assocContract->order_code} does not have the selected product.");
-                }
-                $reservedQty = (float) DB::table('deal_product as dp')
-                    ->join('deal_products as dps', 'dp.id', '=', 'dps.products_id')
-                    ->join('deal as dl', 'dl.id', '=', 'dps.deal_id')
-                    ->join('contracts as c', 'c.sale_id', '=', 'dl.id')
-                    ->where('c.status', '<>', 'CANCELLED')
-                    ->where('dp.associated_contract_id', $assocId)
-                    ->where('dp.product_id', $productId)
-                    ->when($existingId, fn($q) => $q->where('dp.id', '<>', $existingId))
-                    ->sum('dp.quantity');
+                if (!$isSameExistingAssociation || $qty > ((float) $dp->quantity + 0.0001)) {
+                    $purchaseTotalQty = $assocContract->purchase?->products
+                        ? $assocContract->purchase->products->where('product_id', $productId)->sum('quantity')
+                        : 0;
+                    if ($purchaseTotalQty <= 0) {
+                        throw new \RuntimeException("Cannot associate: Contract {$assocContract->order_code} does not have the selected product.");
+                    }
+                    $reservedQty = (float) DB::table('deal_product as dp')
+                        ->join('deal_products as dps', 'dp.id', '=', 'dps.products_id')
+                        ->join('deal as dl', 'dl.id', '=', 'dps.deal_id')
+                        ->join('contracts as c', 'c.sale_id', '=', 'dl.id')
+                        ->where('c.status', '<>', 'CANCELLED')
+                        ->where('dp.associated_contract_id', $assocId)
+                        ->where('dp.product_id', $productId)
+                        ->when($existingId, fn($q) => $q->where('dp.id', '<>', $existingId))
+                        ->sum('dp.quantity');
 
-                if (($reservedQty + $qty) - $purchaseTotalQty > 0.0001) {
-                    throw new \RuntimeException("Cannot associate: Contract {$assocContract->order_code} does not have enough remaining product balance.");
+                    if (($reservedQty + $qty) - $purchaseTotalQty > 0.0001) {
+                        throw new \RuntimeException("Cannot associate: Contract {$assocContract->order_code} does not have enough remaining product balance.");
+                    }
                 }
 
                 $assocContractId = $assocContract->id;
@@ -494,8 +548,22 @@ class WebContractController extends Controller
             $dp->quantity_shipped = $isSale && isset($item['quantity_shipped']) && $item['quantity_shipped'] !== '' && $item['quantity_shipped'] !== null ? (float) $item['quantity_shipped'] : $dp->quantity_shipped;
             $dp->quantity_received = $isSale && isset($item['quantity_received']) && $item['quantity_received'] !== '' && $item['quantity_received'] !== null ? (float) $item['quantity_received'] : $dp->quantity_received;
             $dp->pricing_type = $pricingType;
-            $dp->start_date = !empty($item['start_date']) ? Contract::normalizeDateValue($item['start_date']) : ($dp->start_date ?? now());
-            $dp->end_date = !empty($item['end_date']) ? Contract::normalizeDateValue($item['end_date']) : ($dp->end_date ?? now());
+            if (!empty($item['start_date'])) {
+                $existingStartYmd = $dp->start_date ? \Carbon\Carbon::parse($dp->start_date)->format('Y-m-d') : null;
+                if ($existingStartYmd !== trim((string) $item['start_date'])) {
+                    $dp->start_date = Contract::normalizeDateValue($item['start_date']);
+                }
+            } elseif (!$dp->start_date) {
+                $dp->start_date = now();
+            }
+            if (!empty($item['end_date'])) {
+                $existingEndYmd = $dp->end_date ? \Carbon\Carbon::parse($dp->end_date)->format('Y-m-d') : null;
+                if ($existingEndYmd !== trim((string) $item['end_date'])) {
+                    $dp->end_date = Contract::normalizeDateValue($item['end_date']);
+                }
+            } elseif (!$dp->end_date) {
+                $dp->end_date = now();
+            }
             $dp->lme_price = $lmePrice;
             $dp->lme_price_percentage = $lmePct;
             $dp->rate = $rate;
@@ -526,6 +594,49 @@ class WebContractController extends Controller
                 DB::table('deal_products')->where('deal_id', $deal->id)->where('products_id', $remId)->delete();
             }
             DealProduct::where('id', $remId)->delete();
+        }
+    }
+
+    private function syncModalChecklists(Contract $contract, array $checklistsData): void
+    {
+        $existingChecklists = Checklist::with('checkitems')->where('contract_id', $contract->id)->get()->keyBy('id');
+        $incomingChecklistIds = [];
+
+        foreach ($checklistsData as $chkData) {
+            $chkId = !empty($chkData['id']) && $existingChecklists->has((int) $chkData['id']) ? (int) $chkData['id'] : null;
+            $chk = $chkId ? $existingChecklists->get($chkId) : new Checklist();
+            $chk->contract_id = $contract->id;
+            $chk->name = $chkData['name'] ?? 'Checklist';
+            $chk->active = true;
+            $chk->version = ($chk->version ?? 0) + ($chkId ? 1 : 0);
+            $chk->save();
+
+            $incomingChecklistIds[] = $chk->id;
+
+            $existingItems = Checkitem::where('checklist_id', $chk->id)->get()->keyBy('id');
+            $incomingItemIds = [];
+            foreach (($chkData['checkItems'] ?? []) as $ciData) {
+                $ciId = !empty($ciData['id']) && $existingItems->has((int) $ciData['id']) ? (int) $ciData['id'] : null;
+                $ci = $ciId ? $existingItems->get($ciId) : new Checkitem();
+                $ci->checklist_id = $chk->id;
+                $ci->name = $ciData['name'] ?? '';
+                $ci->checked = !empty($ciData['checked']);
+                $ci->active = true;
+                $ci->version = ($ci->version ?? 0) + ($ciId ? 1 : 0);
+                $ci->save();
+                $incomingItemIds[] = $ci->id;
+            }
+
+            $removedItemIds = $existingItems->keys()->diff($incomingItemIds);
+            if ($removedItemIds->isNotEmpty()) {
+                Checkitem::whereIn('id', $removedItemIds)->delete();
+            }
+        }
+
+        $removedChkIds = $existingChecklists->keys()->diff($incomingChecklistIds);
+        if ($removedChkIds->isNotEmpty()) {
+            Checkitem::whereIn('checklist_id', $removedChkIds)->delete();
+            Checklist::whereIn('id', $removedChkIds)->delete();
         }
     }
 

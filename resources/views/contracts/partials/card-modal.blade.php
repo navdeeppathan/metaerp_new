@@ -241,6 +241,8 @@
               if (!clone.end_date) clone.end_date = '{{ now()->format('Y-m-d') }}';
               if (!clone.status) clone.status = 'STORED';
               if (!clone.pricing_type) clone.pricing_type = 'CUSTOM';
+              clone.product_id = clone.product_id ? String(clone.product_id) : '';
+              clone.associated_contract_id = clone.associated_contract_id ? String(clone.associated_contract_id) : '';
               this.productForm[tabKey] = clone;
               if (tabKey === 'selling' && this.contractType === 'SELL' && clone.product_id) {
                   this.loadAssociationData(tabKey, clone.product_id);
@@ -275,7 +277,14 @@
                   .then(res => res.json())
                   .then(data => {
                       if (Array.isArray(data)) {
-                          this.associationCandidates[productId] = data;
+                          const existing = Array.isArray(this.associationCandidates[productId]) ? this.associationCandidates[productId] : [];
+                          const merged = [...data];
+                          existing.forEach(item => {
+                              if (!merged.some(m => String(m.id) === String(item.id))) {
+                                  merged.unshift(item);
+                              }
+                          });
+                          this.associationCandidates[productId] = merged;
                       }
                   })
                   .catch(err => console.error(err));
@@ -864,6 +873,8 @@
       class="flex flex-col sm:flex-row w-full text-slate-800 bg-white">
     @csrf
     @method('PUT')
+    <input type="hidden" name="from_card_modal" value="1">
+    <input type="hidden" name="checklists_json" :value="JSON.stringify(checklists)">
 
     <!-- Left Main Scrollable Content Area (Matching Images 2, 3, 4) -->
     <div class="flex-1 p-6 sm:p-8 space-y-6 max-h-[88vh] overflow-y-auto custom-scrollbar">
@@ -1484,7 +1495,7 @@
                                         class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
                                     <option value="">Select a product</option>
                                     <template x-for="prodOpt in getSelectableProducts('{{ $tabKey }}')" :key="prodOpt.id">
-                                        <option :value="prodOpt.id" x-text="prodOpt.name" :selected="String(prodOpt.id) === String(productForm['{{ $tabKey }}'].product_id)"></option>
+                                        <option :value="String(prodOpt.id)" x-text="prodOpt.name" :selected="String(prodOpt.id) === String(productForm['{{ $tabKey }}'].product_id)"></option>
                                     </template>
                                 </select>
                             </div>
@@ -1507,8 +1518,8 @@
                                         class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer truncate">
                                     <option value="">Select a contract of purchase</option>
                                     <template x-for="assoc in getAssociationOptions('{{ $tabKey }}')" :key="assoc.id">
-                                        <option :value="assoc.id" 
-                                                x-text="assoc.orderCode + ' - ' + assoc.purchaseName"
+                                        <option :value="String(assoc.id)" 
+                                                x-text="assoc.orderCode + (assoc.purchaseName ? ' - ' + assoc.purchaseName : '') + (assoc.status && assoc.status !== 'OPEN' ? ' (' + assoc.status + ')' : '')"
                                                 :selected="String(assoc.id) === String(productForm['{{ $tabKey }}'].associated_contract_id)"></option>
                                     </template>
                                 </select>
