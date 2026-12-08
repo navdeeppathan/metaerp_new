@@ -2,17 +2,19 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Contact;
+use App\Models\Address;
+use App\Models\BankAccount;
 use App\Models\Company;
+use App\Models\Contact;
 use App\Models\Country;
-use App\Models\Type;
-use App\Models\Product;
 use App\Models\Currency;
 use App\Models\Language;
-use App\Models\Address;
+use App\Models\Product;
 use App\Models\Representative;
-use App\Models\BankAccount;
+use App\Models\Type;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class WebContactController extends Controller
 {
@@ -45,16 +47,24 @@ class WebContactController extends Controller
         $companies = Company::where('active', true)->orderBy('name')->get();
         $countries = Country::where('active', true)->orderBy('name')->get();
         $products = Product::where('active', true)->orderBy('name')->get();
-        return view('contacts.create', compact('contact', 'companies', 'countries', 'products'));
+        $types = Type::orderBy('id')->get();
+        $languages = Language::orderBy('id')->get();
+        $allowedCompanyIds = $this->getAllowedContactCompanyIds($companies);
+
+        return view('contacts.create', compact('contact', 'companies', 'countries', 'products', 'types', 'languages', 'allowedCompanyIds'));
     }
 
     public function show($id)
     {
-        $contact = Contact::with(['country', 'metaCompany', 'addresses.representatives', 'products'])->findOrFail($id);
+        $contact = Contact::with(['country', 'metaCompany', 'addresses.representatives', 'products', 'bankAccounts', 'language', 'types'])->findOrFail($id);
         $companies = Company::where('active', true)->orderBy('name')->get();
         $countries = Country::where('active', true)->orderBy('name')->get();
         $products = Product::where('active', true)->orderBy('name')->get();
-        return view('contacts.create', compact('contact', 'companies', 'countries', 'products'));
+        $types = Type::orderBy('id')->get();
+        $languages = Language::orderBy('id')->get();
+        $allowedCompanyIds = $this->getAllowedContactCompanyIds($companies);
+
+        return view('contacts.create', compact('contact', 'companies', 'countries', 'products', 'types', 'languages', 'allowedCompanyIds'));
     }
 
     public function store(Request $request)
@@ -62,9 +72,9 @@ class WebContactController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'companyId' => 'nullable|exists:companies,id',
-            'types' => 'nullable|string',
-            'template_language' => 'nullable|string',
-            'countryId' => 'nullable|exists:countries,id',
+            'type_id' => 'nullable|exists:types,id',
+            'language_id' => 'nullable|exists:languages,id',
+            'countryId' => 'required|exists:countries,id',
             'codeMeta' => 'nullable|string|max:64',
             'registration' => 'nullable|string',
             'vat' => 'nullable|string',
@@ -74,66 +84,33 @@ class WebContactController extends Controller
             'product_id' => 'nullable|exists:products,id',
         ]);
 
-        $active = $request->has('active') ? 1 : 0;
-        $contact = Contact::create(array_merge($validated, ['active' => $active]));
+        if (!empty($validated['companyId'])) {
+            $allowed = $this->getAllowedContactCompanyIds();
+            if (!in_array((int) $validated['companyId'], $allowed, true)) {
+                return back()->withErrors(['companyId' => "You don't have permission to edit for this company"])->withInput();
+            }
+        }
 
+        $contact = Contact::create([
+            'name' => $validated['name'],
+            'company_id' => $validated['companyId'] ?? null,
+            'country_id' => $validated['countryId'],
+            'language_id' => $validated['language_id'] ?? null,
+            'code_meta' => $validated['codeMeta'] ?? null,
+            'registration' => $validated['registration'] ?? null,
+            'vat' => $validated['vat'] ?? null,
+            'eori_number' => $validated['eoriNumber'] ?? null,
+            'website' => $validated['website'] ?? null,
+            'additional_information' => $validated['additionalInformation'] ?? null,
+            'active' => $request->has('active') ? 1 : 0,
+        ]);
+
+        $this->syncContactTypes($request, $contact);
         if ($request->filled('product_id')) {
             $contact->products()->sync([$request->input('product_id')]);
         }
-
-        // Address & embedded contacts handling
-        if ($request->has('addresses') && is_array($request->input('addresses'))) {
-            foreach ($request->input('addresses') as $addrData) {
-                if (!empty($addrData['addressName']) || !empty($addrData['addressLine1'])) {
-                    $addr = Address::create([
-                        'contact_id' => $contact->id,
-                        'addressName' => $addrData['addressName'] ?? 'Main Facility',
-                        'addressLine1' => $addrData['addressLine1'] ?? null,
-                        'addressLine2' => $addrData['addressLine2'] ?? null,
-                        'country_id' => $addrData['country_id'] ?? $validated['countryId'] ?? null,
-                        'state' => $addrData['state'] ?? null,
-                        'city' => $addrData['city'] ?? null,
-                        'postalCode' => $addrData['postalCode'] ?? null,
-                        'postalBox' => $addrData['postalBox'] ?? null,
-                        'forGoogleMapsSearch' => $addrData['forGoogleMapsSearch'] ?? null,
-                    ]);
-
-                    if (!empty($addrData['contact_person'])) {
-                        $p = $addrData['contact_person'];
-                        if (!empty($p['name'])) {
-                            Representative::create([
-                                'contact_id' => $contact->id,
-                                'address_id' => $addr->id,
-                                'name' => $p['name'],
-                                'job_title' => $p['job_title'] ?? null,
-                                'email' => $p['email'] ?? null,
-                                'phone' => $p['phone'] ?? null,
-                                'phone2' => $p['phone2'] ?? null,
-                                'mobile' => $p['mobile'] ?? null,
-                                'department' => $p['department'] ?? null,
-                            ]);
-                        }
-                    }
-                }
-            }
-        }
-
-        // Bank Accounts handling
-        if ($request->has('bank_accounts') && is_array($request->input('bank_accounts')) && \Illuminate\Support\Facades\Schema::hasColumn('bankaccounts', 'contact_id')) {
-            foreach ($request->input('bank_accounts') as $accountData) {
-                if (!empty($accountData['name']) || !empty($accountData['accountNumber']) || !empty($accountData['iban']) || !empty($accountData['description'])) {
-                    BankAccount::create([
-                        'contact_id' => $contact->id,
-                        'description' => $accountData['description'] ?? null,
-                        'name' => $accountData['name'] ?? 'Primary Account',
-                        'sortCode' => $accountData['sortCode'] ?? null,
-                        'accountNumber' => $accountData['accountNumber'] ?? null,
-                        'iban' => $accountData['iban'] ?? null,
-                        'swift' => $accountData['swift'] ?? null,
-                    ]);
-                }
-            }
-        }
+        $this->syncContactAddresses($request, $contact);
+        $this->syncContactBankAccounts($request, $contact);
 
         return redirect()->route('contacts.show', $contact->id)->with('success', 'Contact data have been saved');
     }
@@ -142,130 +119,48 @@ class WebContactController extends Controller
     {
         $contact = Contact::findOrFail($id);
 
-        $active = $request->has('active') ? 1 : 0;
-        $data = $request->only([
-            'name', 'companyId', 'types', 'template_language', 'countryId',
-            'codeMeta', 'registration', 'vat', 'eoriNumber', 'website', 'additionalInformation'
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'companyId' => 'nullable|exists:companies,id',
+            'type_id' => 'nullable|exists:types,id',
+            'language_id' => 'nullable|exists:languages,id',
+            'countryId' => 'required|exists:countries,id',
+            'codeMeta' => 'nullable|string|max:64',
+            'registration' => 'nullable|string',
+            'vat' => 'nullable|string',
+            'eoriNumber' => 'nullable|string',
+            'website' => 'nullable|string',
+            'additionalInformation' => 'nullable|string',
+            'product_id' => 'nullable|exists:products,id',
         ]);
-        $data['active'] = $active;
 
-        $contact->update($data);
+        if (!empty($validated['companyId'])) {
+            $allowed = $this->getAllowedContactCompanyIds();
+            if (!in_array((int) $validated['companyId'], $allowed, true)) {
+                return back()->withErrors(['companyId' => "You don't have permission to edit for this company"])->withInput();
+            }
+        }
 
+        $contact->update([
+            'name' => $validated['name'],
+            'company_id' => $validated['companyId'] ?? null,
+            'country_id' => $validated['countryId'],
+            'language_id' => $validated['language_id'] ?? null,
+            'code_meta' => $validated['codeMeta'] ?? null,
+            'registration' => $validated['registration'] ?? null,
+            'vat' => $validated['vat'] ?? null,
+            'eori_number' => $validated['eoriNumber'] ?? null,
+            'website' => $validated['website'] ?? null,
+            'additional_information' => $validated['additionalInformation'] ?? null,
+            'active' => $request->has('active') ? 1 : 0,
+        ]);
+
+        $this->syncContactTypes($request, $contact);
         if ($request->has('product_id')) {
             $contact->products()->sync(array_filter([$request->input('product_id')]));
         }
-
-        // Address & embedded contacts handling
-        if ($request->has('addresses') && is_array($request->input('addresses'))) {
-            foreach ($request->input('addresses') as $addrData) {
-                if (!empty($addrData['addressName']) || !empty($addrData['addressLine1'])) {
-                    if (!empty($addrData['id'])) {
-                        $addr = Address::where('id', $addrData['id'])->where('contact_id', $contact->id)->first();
-                        if ($addr) {
-                            $addr->update([
-                                'addressName' => $addrData['addressName'],
-                                'addressLine1' => $addrData['addressLine1'] ?? null,
-                                'addressLine2' => $addrData['addressLine2'] ?? null,
-                                'country_id' => $addrData['country_id'] ?? null,
-                                'state' => $addrData['state'] ?? null,
-                                'city' => $addrData['city'] ?? null,
-                                'postalCode' => $addrData['postalCode'] ?? null,
-                                'postalBox' => $addrData['postalBox'] ?? null,
-                                'forGoogleMapsSearch' => $addrData['forGoogleMapsSearch'] ?? null,
-                            ]);
-
-                            if (!empty($addrData['contact_person']['name'])) {
-                                $p = $addrData['contact_person'];
-                                $rep = Representative::where('address_id', $addr->id)->first();
-                                if ($rep) {
-                                    $rep->update([
-                                        'name' => $p['name'],
-                                        'job_title' => $p['job_title'] ?? null,
-                                        'email' => $p['email'] ?? null,
-                                        'phone' => $p['phone'] ?? null,
-                                        'phone2' => $p['phone2'] ?? null,
-                                        'mobile' => $p['mobile'] ?? null,
-                                        'department' => $p['department'] ?? null,
-                                    ]);
-                                } else {
-                                    Representative::create([
-                                        'contact_id' => $contact->id,
-                                        'address_id' => $addr->id,
-                                        'name' => $p['name'],
-                                        'job_title' => $p['job_title'] ?? null,
-                                        'email' => $p['email'] ?? null,
-                                        'phone' => $p['phone'] ?? null,
-                                        'phone2' => $p['phone2'] ?? null,
-                                        'mobile' => $p['mobile'] ?? null,
-                                        'department' => $p['department'] ?? null,
-                                    ]);
-                                }
-                            }
-                            continue;
-                        }
-                    }
-
-                    $addr = Address::create([
-                        'contact_id' => $contact->id,
-                        'addressName' => $addrData['addressName'],
-                        'addressLine1' => $addrData['addressLine1'] ?? null,
-                        'addressLine2' => $addrData['addressLine2'] ?? null,
-                        'country_id' => $addrData['country_id'] ?? null,
-                        'state' => $addrData['state'] ?? null,
-                        'city' => $addrData['city'] ?? null,
-                        'postalCode' => $addrData['postalCode'] ?? null,
-                        'postalBox' => $addrData['postalBox'] ?? null,
-                        'forGoogleMapsSearch' => $addrData['forGoogleMapsSearch'] ?? null,
-                    ]);
-
-                    if (!empty($addrData['contact_person']['name'])) {
-                        $p = $addrData['contact_person'];
-                        Representative::create([
-                            'contact_id' => $contact->id,
-                            'address_id' => $addr->id,
-                            'name' => $p['name'],
-                            'job_title' => $p['job_title'] ?? null,
-                            'email' => $p['email'] ?? null,
-                            'phone' => $p['phone'] ?? null,
-                            'phone2' => $p['phone2'] ?? null,
-                            'mobile' => $p['mobile'] ?? null,
-                            'department' => $p['department'] ?? null,
-                        ]);
-                    }
-                }
-            }
-        }
-
-        // Bank Accounts handling
-        if ($request->has('bank_accounts') && is_array($request->input('bank_accounts')) && \Illuminate\Support\Facades\Schema::hasColumn('bankaccounts', 'contact_id')) {
-            foreach ($request->input('bank_accounts') as $accountData) {
-                if (!empty($accountData['name']) || !empty($accountData['accountNumber']) || !empty($accountData['iban']) || !empty($accountData['description'])) {
-                    if (!empty($accountData['id'])) {
-                        $ba = BankAccount::where('id', $accountData['id'])->where('contact_id', $contact->id)->first();
-                        if ($ba) {
-                            $ba->update([
-                                'description' => $accountData['description'] ?? null,
-                                'name' => $accountData['name'] ?? null,
-                                'sortCode' => $accountData['sortCode'] ?? null,
-                                'accountNumber' => $accountData['accountNumber'] ?? null,
-                                'iban' => $accountData['iban'] ?? null,
-                                'swift' => $accountData['swift'] ?? null,
-                            ]);
-                            continue;
-                        }
-                    }
-                    BankAccount::create([
-                        'contact_id' => $contact->id,
-                        'description' => $accountData['description'] ?? null,
-                        'name' => $accountData['name'] ?? 'Primary Account',
-                        'sortCode' => $accountData['sortCode'] ?? null,
-                        'accountNumber' => $accountData['accountNumber'] ?? null,
-                        'iban' => $accountData['iban'] ?? null,
-                        'swift' => $accountData['swift'] ?? null,
-                    ]);
-                }
-            }
-        }
+        $this->syncContactAddresses($request, $contact);
+        $this->syncContactBankAccounts($request, $contact);
 
         return redirect()->route('contacts.show', $contact->id)->with('success', 'Contact data have been updated');
     }
@@ -275,5 +170,178 @@ class WebContactController extends Controller
         $contact = Contact::findOrFail($id);
         $contact->update(['active' => 0]);
         return redirect()->route('contacts.index')->with('success', 'Contact data have been removed');
+    }
+
+    public function bulkDestroy(Request $request)
+    {
+        $ids = array_filter(array_map('intval', (array) $request->input('ids', [])));
+        if (!empty($ids)) {
+            Contact::whereIn('id', $ids)->update(['active' => 0]);
+        }
+        return redirect()->route('contacts.index')->with('success', 'Selected contacts have been removed');
+    }
+
+    private function getAllowedContactCompanyIds($companies = null): array
+    {
+        $user = Auth::user();
+        if (!$user) {
+            return [];
+        }
+
+        if ($user->role === 'ROLE_ADMIN' || strtolower((string) $user->username) === 'root@root.com') {
+            $companies = $companies ?? Company::where('active', true)->get();
+            return $companies->pluck('id')->map(fn ($id) => (int) $id)->all();
+        }
+
+        $user->loadMissing('permissions.accessGroup.accesses');
+        $allowed = [];
+        foreach ($user->permissions as $perm) {
+            if (!$perm->company_id || !$perm->accessGroup) {
+                continue;
+            }
+            $hasFullContact = $perm->accessGroup->accesses->contains(function ($acc) {
+                return $acc->active
+                    && strtoupper((string) $acc->module) === 'CONTACT'
+                    && strtoupper((string) $acc->access_type) === 'FULL';
+            });
+            if ($hasFullContact) {
+                $allowed[] = (int) $perm->company_id;
+            }
+        }
+
+        return array_values(array_unique($allowed));
+    }
+
+    private function syncContactTypes(Request $request, Contact $contact): void
+    {
+        if (!$request->has('type_id') && !$request->has('type_ids')) {
+            return;
+        }
+
+        $typeIds = $request->input('type_ids', []);
+        if (!is_array($typeIds)) {
+            $typeIds = [$typeIds];
+        }
+        if ($request->filled('type_id')) {
+            $typeIds[] = $request->input('type_id');
+        }
+        $typeIds = array_values(array_unique(array_filter(array_map('intval', $typeIds))));
+
+        DB::table('contact_type_ids')->where('contact_id', $contact->id)->delete();
+        foreach ($typeIds as $tid) {
+            DB::table('contact_type_ids')->insert([
+                'contact_id' => $contact->id,
+                'type_ids' => $tid,
+            ]);
+        }
+    }
+
+    private function syncContactAddresses(Request $request, Contact $contact): void
+    {
+        if (!$request->has('addresses') || !is_array($request->input('addresses'))) {
+            return;
+        }
+
+        $existingIds = $contact->addresses()->pluck('addresses.id')->all();
+        $keepIds = [];
+
+        foreach ($request->input('addresses') as $addrData) {
+            if (empty($addrData['addressName']) && empty($addrData['addressLine1']) && empty($addrData['city'])) {
+                continue;
+            }
+
+            $attrs = [
+                'active' => true,
+                'address_name' => $addrData['addressName'] ?? 'Main Facility',
+                'address_line1' => $addrData['addressLine1'] ?? null,
+                'address_line2' => $addrData['addressLine2'] ?? null,
+                'country_id' => !empty($addrData['country_id']) ? $addrData['country_id'] : $contact->country_id,
+                'state' => $addrData['state'] ?? null,
+                'city' => $addrData['city'] ?? null,
+                'postal_code' => $addrData['postalCode'] ?? null,
+                'postal_box' => $addrData['postalBox'] ?? null,
+                'for_google_maps_search' => $addrData['forGoogleMapsSearch'] ?? null,
+            ];
+
+            $addr = null;
+            if (!empty($addrData['id']) && in_array((int) $addrData['id'], $existingIds, true)) {
+                $addr = Address::find((int) $addrData['id']);
+                if ($addr) {
+                    $addr->update($attrs);
+                }
+            }
+            if (!$addr) {
+                $addr = Address::create($attrs);
+            }
+
+            $keepIds[] = $addr->id;
+
+            if (!empty($addrData['contact_person']['name'])) {
+                $p = $addrData['contact_person'];
+                $rep = $addr->representatives()->first();
+                $repAttrs = [
+                    'name' => $p['name'],
+                    'job_title' => $p['job_title'] ?? null,
+                    'email' => $p['email'] ?? null,
+                    'phone' => $p['phone'] ?? null,
+                    'phone2' => $p['phone2'] ?? null,
+                    'mobile' => $p['mobile'] ?? null,
+                ];
+                if ($rep) {
+                    $rep->update($repAttrs);
+                } else {
+                    $rep = Representative::create($repAttrs);
+                    $addr->representatives()->syncWithoutDetaching([$rep->id]);
+                }
+            }
+        }
+
+        $contact->addresses()->sync($keepIds);
+    }
+
+    private function syncContactBankAccounts(Request $request, Contact $contact): void
+    {
+        if (!$request->has('bank_accounts') || !is_array($request->input('bank_accounts'))) {
+            return;
+        }
+
+        $existingIds = $contact->bankAccounts()->pluck('bankaccounts.id')->all();
+        $keepIds = [];
+
+        foreach ($request->input('bank_accounts') as $accountData) {
+            $hasData = !empty($accountData['name'])
+                || !empty($accountData['accountNumber'])
+                || !empty($accountData['iban'])
+                || !empty($accountData['description'])
+                || !empty($accountData['sortCode'])
+                || !empty($accountData['swift']);
+
+            if (!$hasData) {
+                continue;
+            }
+
+            $attrs = [
+                'description' => $accountData['description'] ?? null,
+                'name' => $accountData['name'] ?: 'Primary Account',
+                'sort_code' => $accountData['sortCode'] ?? null,
+                'account_number' => $accountData['accountNumber'] ?? null,
+                'iban' => $accountData['iban'] ?? null,
+                'swift' => $accountData['swift'] ?? null,
+            ];
+
+            if (!empty($accountData['id']) && in_array((int) $accountData['id'], $existingIds, true)) {
+                $ba = BankAccount::find((int) $accountData['id']);
+                if ($ba) {
+                    $ba->update($attrs);
+                    $keepIds[] = $ba->id;
+                    continue;
+                }
+            }
+
+            $ba = BankAccount::create($attrs);
+            $keepIds[] = $ba->id;
+        }
+
+        $contact->bankAccounts()->sync($keepIds);
     }
 }

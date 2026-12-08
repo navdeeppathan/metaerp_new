@@ -11,8 +11,8 @@
                 'id' => $b->id,
                 'description' => $b->description ?? '',
                 'name' => $b->name ?? '',
-                'sortCode' => $b->sortCode ?? '',
-                'accountNumber' => $b->accountNumber ?? '',
+                'sortCode' => $b->sort_code ?? $b->sortCode ?? '',
+                'accountNumber' => $b->account_number ?? $b->accountNumber ?? '',
                 'iban' => $b->iban ?? '',
                 'swift' => $b->swift ?? '',
             ];
@@ -28,24 +28,14 @@
             'swift' => '',
         ];
     }
+    $initialLogoPreview = $mediaPreviews['logo'] ?? null;
+    $initialStampPreview = $mediaPreviews['stamp'] ?? null;
+    $initialFooterPreview = $mediaPreviews['footer'] ?? null;
 @endphp
 
 <div
     class="space-y-4 max-w-7xl mx-auto pb-12"
-    x-data="{
-        activeTab: 'basic-info',
-        bankAccounts: {{ json_encode($initialBankAccounts) }},
-        addAccount() {
-            this.bankAccounts.push({ id: null, description: '', name: '', sortCode: '', accountNumber: '', iban: '', swift: '' });
-        },
-        removeAccount(index) {
-            if (this.bankAccounts.length > 1) {
-                this.bankAccounts.splice(index, 1);
-            } else {
-                this.bankAccounts = [{ id: null, description: '', name: '', sortCode: '', accountNumber: '', iban: '', swift: '' }];
-            }
-        }
-    }"
+    x-data="companyFormPage()"
 >
     <!-- Back Link & Header -->
     <div>
@@ -84,7 +74,7 @@
                 <button
                     type="submit"
                     form="company-form"
-                    class="inline-flex items-center px-6 py-2 {{ $company->exists ? 'bg-slate-200 text-slate-700 hover:bg-[#4f46e5] hover:text-white' : 'bg-slate-200 text-slate-400 hover:bg-[#4f46e5] hover:text-white' }} text-sm font-semibold rounded-full shadow-xs transition-colors"
+                    class="inline-flex items-center px-6 py-2 bg-[#4f46e5] hover:bg-[#4338ca] text-white text-sm font-semibold rounded-full shadow-xs transition-colors cursor-pointer"
                 >
                     Save
                 </button>
@@ -358,74 +348,77 @@
                     <span class="material-icons-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">arrow_drop_down</span>
                 </div>
 
-                <!-- Media Upload Boxes: Logo, Stamp, Footer (Matching Image 3) -->
+                <!-- Media Upload Boxes: Logo, Stamp, Footer -->
                 <div class="space-y-4 pt-2">
                     <!-- Logo Upload Box -->
                     <label class="block border border-slate-300 rounded-xl p-6 text-center cursor-pointer hover:bg-slate-50 transition-colors group relative">
-                        <input type="file" name="logo" class="hidden">
+                        <input type="file" name="logo" accept="image/png,image/jpeg,image/jpg" class="hidden" @change="previewMedia($event, 'logoPreview')">
                         <div class="font-bold text-slate-800 text-sm">Logo</div>
                         <div class="text-xs text-slate-500 mt-0.5">( click to update )</div>
                         <div class="mt-3 flex justify-center">
-                            @if($company->logoUrl)
+                            <template x-if="logoPreview">
                                 <div class="relative inline-flex items-center justify-center">
-                                    <img src="{{ asset($company->logoUrl) }}" alt="Logo" class="max-h-16 object-contain">
+                                    <img :src="logoPreview" alt="Logo" class="max-h-20 object-contain">
                                     <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
                                         <div class="w-8 h-8 rounded-full bg-white/95 border border-rose-300 text-rose-500 flex items-center justify-center shadow-xs">
                                             <span class="material-icons text-base">photo_camera</span>
                                         </div>
                                     </div>
                                 </div>
-                            @else
+                            </template>
+                            <template x-if="!logoPreview">
                                 <div class="w-9 h-9 rounded-full bg-rose-50 border border-rose-200 text-rose-500 flex items-center justify-center group-hover:scale-110 transition-transform">
                                     <span class="material-icons-outlined text-lg">photo_camera</span>
                                 </div>
-                            @endif
+                            </template>
                         </div>
                     </label>
 
                     <!-- Stamp Upload Box -->
                     <label class="block border border-slate-300 rounded-xl p-6 text-center cursor-pointer hover:bg-slate-50 transition-colors group relative">
-                        <input type="file" name="stamp" class="hidden">
+                        <input type="file" name="stamp" accept="image/png,image/jpeg,image/jpg" class="hidden" @change="previewMedia($event, 'stampPreview')">
                         <div class="font-bold text-slate-800 text-sm">Stamp</div>
                         <div class="text-xs text-slate-500 mt-0.5">( click to update )</div>
                         <div class="mt-3 flex justify-center">
-                            @if($company->stampUrl)
+                            <template x-if="stampPreview">
                                 <div class="relative inline-flex items-center justify-center">
-                                    <img src="{{ asset($company->stampUrl) }}" alt="Stamp" class="max-h-24 object-contain">
+                                    <img :src="stampPreview" alt="Stamp" class="max-h-24 object-contain">
                                     <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
                                         <div class="w-8 h-8 rounded-full bg-white/95 border border-rose-300 text-rose-500 flex items-center justify-center shadow-xs">
                                             <span class="material-icons text-base">photo_camera</span>
                                         </div>
                                     </div>
                                 </div>
-                            @else
+                            </template>
+                            <template x-if="!stampPreview">
                                 <div class="w-9 h-9 rounded-full bg-rose-50 border border-rose-200 text-rose-500 flex items-center justify-center group-hover:scale-110 transition-transform">
                                     <span class="material-icons-outlined text-lg">photo_camera</span>
                                 </div>
-                            @endif
+                            </template>
                         </div>
                     </label>
 
                     <!-- Footer Upload Box -->
                     <label class="block border border-slate-300 rounded-xl p-6 text-center cursor-pointer hover:bg-slate-50 transition-colors group relative">
-                        <input type="file" name="footer" class="hidden">
+                        <input type="file" name="footer" accept="image/png,image/jpeg,image/jpg" class="hidden" @change="previewMedia($event, 'footerPreview')">
                         <div class="font-bold text-slate-800 text-sm">Footer</div>
                         <div class="text-xs text-slate-500 mt-0.5">( click to update )</div>
                         <div class="mt-3 flex justify-center">
-                            @if($company->footer)
+                            <template x-if="footerPreview">
                                 <div class="relative inline-flex items-center justify-center">
-                                    <img src="{{ asset($company->footer) }}" alt="Footer" class="max-h-8 object-contain">
+                                    <img :src="footerPreview" alt="Footer" class="max-h-12 object-contain">
                                     <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
                                         <div class="w-8 h-8 rounded-full bg-white/95 border border-rose-300 text-rose-500 flex items-center justify-center shadow-xs">
                                             <span class="material-icons text-base">photo_camera</span>
                                         </div>
                                     </div>
                                 </div>
-                            @else
+                            </template>
+                            <template x-if="!footerPreview">
                                 <div class="w-9 h-9 rounded-full bg-rose-50 border border-rose-200 text-rose-500 flex items-center justify-center group-hover:scale-110 transition-transform">
                                     <span class="material-icons-outlined text-lg">photo_camera</span>
                                 </div>
-                            @endif
+                            </template>
                         </div>
                     </label>
                 </div>
@@ -807,3 +800,36 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+function companyFormPage() {
+    return {
+        activeTab: 'basic-info',
+        bankAccounts: @json($initialBankAccounts),
+        logoPreview: @json($initialLogoPreview),
+        stampPreview: @json($initialStampPreview),
+        footerPreview: @json($initialFooterPreview),
+        addAccount() {
+            this.bankAccounts.push({ id: null, description: '', name: '', sortCode: '', accountNumber: '', iban: '', swift: '' });
+        },
+        removeAccount(index) {
+            if (this.bankAccounts.length > 1) {
+                this.bankAccounts.splice(index, 1);
+            } else {
+                this.bankAccounts = [{ id: null, description: '', name: '', sortCode: '', accountNumber: '', iban: '', swift: '' }];
+            }
+        },
+        previewMedia(event, targetKey) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                this[targetKey] = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        },
+    };
+}
+</script>
+@endpush

@@ -8,7 +8,6 @@
          selectedItems: [],
          selectAll: false,
          toggleSelectAll() {
-             this.selectAll = !this.selectAll;
              this.selectedItems = this.selectAll ? [{{ $companies->pluck('id')->join(',') }}] : [];
          }
      }">
@@ -63,9 +62,12 @@
                                 class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-0 cursor-pointer"
                             >
                         </th>
-                        <th scope="col" class="py-4 px-6 font-semibold text-slate-800 text-xs sm:text-sm">
-                            Name
-                        </th>
+                        @include('partials.bulk-actions-th', [
+                            'var' => 'selectedItems',
+                            'label' => 'Name',
+                            'action' => route('companies.bulk-destroy'),
+                            'allowed' => auth()->user()?->hasPermission('COMPANY', 'FULL') ?? false,
+                        ])
                         <th scope="col" class="py-4 px-6 font-semibold text-slate-800 text-xs sm:text-sm">
                             Code
                         </th>

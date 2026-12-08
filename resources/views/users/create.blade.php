@@ -3,63 +3,15 @@
 @section('title', (isset($user) ? $user->name : 'New User') . ' - MetaERP')
 
 @section('content')
-<div class="max-w-7xl mx-auto space-y-4" x-data="{
-    activeTab: 'user-info',
-    name: '{{ old('name', $user->name ?? '') }}',
-    active: {{ old('active', isset($user) ? ($user->active ? 'true' : 'false') : 'true') }},
-    displayName: '{{ old('displayName', $user->displayName ?? '') }}',
-    occupation: '{{ old('occupation', $user->occupation ?? '') }}',
-    emailPrefix: '{{ old('email_prefix', isset($user) ? explode('@', $user->username)[0] : '') }}',
-    domain: '{{ old('domain', isset($user) && str_contains($user->username, '@') ? ('@' . explode('@', $user->username)[1]) : '@metaenterprices.co.uk') }}',
-    enable2fa: {{ old('enable2fa', isset($user) && $user->enable2fa ? 'true' : 'false') }},
-    password: '',
-    passwordConfirmation: '',
-    selectedCompanyId: '',
-    selectedCompanyName: '',
-    selectedAccessGroupId: '',
-    selectedAccessGroupName: '',
-    permissions: [
-        @if(isset($user) && $user->permissions)
-            @foreach($user->permissions as $p)
-                {
-                    company_id: '{{ $p->company_id }}',
-                    company_name: '{{ $p->company?->name ?? 'Company #' . $p->company_id }}',
-                    accessgroup_id: '{{ $p->accessgroup_id }}',
-                    accessgroup_name: '{{ $p->accessGroup?->name ?? 'Access Group #' . $p->accessgroup_id }}'
-                },
-            @endforeach
-        @endif
-    ],
-    addPermission() {
-        if (!this.selectedCompanyId || !this.selectedAccessGroupId) return;
-        this.permissions.push({
-            company_id: this.selectedCompanyId,
-            company_name: this.selectedCompanyName,
-            accessgroup_id: this.selectedAccessGroupId,
-            accessgroup_name: this.selectedAccessGroupName
-        });
-        this.selectedCompanyId = '';
-        this.selectedCompanyName = '';
-        this.selectedAccessGroupId = '';
-        this.selectedAccessGroupName = '';
-    },
-    removePermission(index) {
-        this.permissions.splice(index, 1);
-    },
-    get isFormValid() {
-        return this.name.trim().length > 0 &&
-               this.displayName.trim().length > 0 &&
-               this.occupation.trim().length > 0 &&
-               (this.emailPrefix.trim().length > 0 || '{{ isset($user) ? 'yes' : 'no' }}' === 'yes');
-    }
-}">
+<div class="max-w-7xl mx-auto space-y-4" x-data="userFormPage()">
 
-    <form action="{{ isset($user) ? route('users.update', $user->id) : route('users.store') }}" method="POST" id="userForm">
+    <form action="{{ isset($user) ? route('users.update', $user->id) : route('users.store') }}" method="POST" enctype="multipart/form-data" id="userForm">
         @csrf
         @if(isset($user))
             @method('PUT')
         @endif
         <input type="hidden" name="permissions_json" :value="JSON.stringify(permissions)">
+        <input type="hidden" name="remove_photo" :value="removePhoto ? '1' : '0'">
 
         <!-- Top Header: Back Link, Title, Subtitle, Save Button -->
         <div class="flex items-center justify-between pb-2">
@@ -131,14 +83,24 @@
             <div x-show="activeTab === 'user-info'" class="pt-6 space-y-6 max-w-4xl">
                 <!-- Avatar circle with Camera and Trash overlay icons -->
                 <div class="flex items-center">
-                    <div class="w-24 h-24 rounded-full bg-slate-500/90 relative flex items-center justify-center overflow-hidden shadow-inner select-none group">
-                        <span class="text-white text-3xl font-bold opacity-30 tracking-wider">ame</span>
-                        <div class="absolute inset-0 bg-black/40 flex items-center justify-center gap-3">
-                            <label class="cursor-pointer text-white hover:text-slate-200 transition-colors" title="Upload Photo">
+                    <div class="w-32 h-32 rounded-full border-4 border-white bg-slate-500/90 relative flex items-center justify-center overflow-hidden shadow-md select-none group">
+                        <template x-if="photoUrl">
+                            <img
+                                :src="photoUrl"
+                                alt="User avatar"
+                                class="w-full h-full object-cover"
+                                x-on:error="photoUrl = null"
+                            />
+                        </template>
+                        <template x-if="!photoUrl">
+                            <span class="text-white text-4xl font-bold opacity-60 uppercase" x-text="(name || 'U').charAt(0)"></span>
+                        </template>
+                        <div class="absolute inset-0 bg-black/45 flex items-center justify-center gap-3 z-10">
+                            <label for="user-photo-input" class="cursor-pointer text-white hover:text-slate-200 transition-colors p-1.5" title="Upload Photo">
                                 <span class="material-icons-outlined text-xl leading-none">photo_camera</span>
-                                <input type="file" name="photo" class="hidden">
+                                <input id="user-photo-input" type="file" name="photo" accept="image/png,image/jpeg,image/jpg" class="hidden" @change="handlePhotoChange($event)">
                             </label>
-                            <button type="button" class="text-white hover:text-red-300 transition-colors" title="Remove Photo">
+                            <button type="button" @click="clearPhoto()" class="text-white hover:text-red-300 transition-colors p-1.5 cursor-pointer" title="Remove Photo">
                                 <span class="material-icons-outlined text-xl leading-none">delete</span>
                             </button>
                         </div>
@@ -411,3 +373,86 @@
     </form>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+function userFormPage() {
+    @php
+        $initialPermissions = [];
+        if (isset($user) && $user->permissions) {
+            foreach ($user->permissions as $p) {
+                $initialPermissions[] = [
+                    'company_id' => (string) $p->company_id,
+                    'company_name' => $p->company?->name ?? ('Company #' . $p->company_id),
+                    'accessgroup_id' => (string) $p->accessgroup_id,
+                    'accessgroup_name' => $p->accessGroup?->name ?? ('Access Group #' . $p->accessgroup_id),
+                ];
+            }
+        }
+        $defaultEmailPrefix = old('email_prefix', isset($user) ? explode('@', $user->username)[0] : '');
+        $defaultDomain = old('domain', isset($user) && str_contains($user->username, '@') ? ('@' . explode('@', $user->username)[1]) : '@metaenterprices.co.uk');
+        $defaultActive = (bool) old('active', isset($user) ? $user->active : true);
+        $defaultEnable2fa = (bool) old('enable2fa', isset($user) ? $user->enable2fa : false);
+        $defaultPhotoUrl = isset($user) ? $user->photo_url : null;
+        $isEditMode = isset($user);
+    @endphp
+    return {
+        activeTab: 'user-info',
+        name: @json(old('name', $user->name ?? '')),
+        active: @json($defaultActive),
+        displayName: @json(old('displayName', $user->displayName ?? '')),
+        occupation: @json(old('occupation', $user->occupation ?? '')),
+        emailPrefix: @json($defaultEmailPrefix),
+        domain: @json($defaultDomain),
+        enable2fa: @json($defaultEnable2fa),
+        photoUrl: @json($defaultPhotoUrl),
+        removePhoto: false,
+        password: '',
+        passwordConfirmation: '',
+        selectedCompanyId: '',
+        selectedCompanyName: '',
+        selectedAccessGroupId: '',
+        selectedAccessGroupName: '',
+        permissions: @json($initialPermissions),
+        addPermission() {
+            if (!this.selectedCompanyId || !this.selectedAccessGroupId) return;
+            this.permissions.push({
+                company_id: this.selectedCompanyId,
+                company_name: this.selectedCompanyName,
+                accessgroup_id: this.selectedAccessGroupId,
+                accessgroup_name: this.selectedAccessGroupName,
+            });
+            this.selectedCompanyId = '';
+            this.selectedCompanyName = '';
+            this.selectedAccessGroupId = '';
+            this.selectedAccessGroupName = '';
+        },
+        removePermission(index) {
+            this.permissions.splice(index, 1);
+        },
+        handlePhotoChange(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                this.photoUrl = e.target.result;
+                this.removePhoto = false;
+            };
+            reader.readAsDataURL(file);
+        },
+        clearPhoto() {
+            this.photoUrl = null;
+            this.removePhoto = true;
+            const input = document.getElementById('user-photo-input');
+            if (input) input.value = '';
+        },
+        get isFormValid() {
+            return this.name.trim().length > 0 &&
+                   this.displayName.trim().length > 0 &&
+                   this.occupation.trim().length > 0 &&
+                   (this.emailPrefix.trim().length > 0 || @json($isEditMode));
+        },
+    };
+}
+</script>
+@endpush

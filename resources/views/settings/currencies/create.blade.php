@@ -3,7 +3,7 @@
 @section('title', ($currency ? $currency->name : 'New Currency') . ' - Currency Detail')
 
 @section('content')
-<div class="space-y-6" x-data="{ isModified: false }" @input="isModified = true" @change="isModified = true">
+<div class="space-y-6" x-data="currencyFormPage()">
     <!-- Top Header: Back Link, Title, Subtitle, Remove & Save Buttons -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
         <div>
@@ -20,7 +20,7 @@
         <div class="flex items-center gap-3">
             @fullAccess('SYSTEM_SETTINGS')
             @if($currency)
-            <!-- Remove Button with Trash Icon Matching Screenshot -->
+            <!-- Remove Button -->
             <form action="{{ route('settings.currencies.destroy', $currency->id) }}" method="POST" class="inline">
                 @csrf
                 @method('DELETE')
@@ -35,8 +35,8 @@
             <!-- Save Button -->
             <button type="submit" 
                     form="currencyForm" 
-                    :disabled="!isModified"
-                    :class="isModified ? 'bg-[#4f46e5] hover:bg-[#4338ca] text-white shadow-xs cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed'"
+                    :disabled="!canSave"
+                    :class="canSave ? 'bg-[#4f46e5] hover:bg-[#4338ca] text-white shadow-xs cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed'"
                     class="px-6 py-2 rounded-full text-xs font-semibold transition select-none">
                 Save
             </button>
@@ -47,6 +47,16 @@
             @endfullAccess
         </div>
     </div>
+
+    @if(isset($errors) && $errors->any())
+        <div class="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium">
+            <ul class="list-disc pl-4 space-y-1">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 
     <!-- FusePageCarded Card Container -->
     <div class="bg-white rounded-t-2xl shadow-xs border border-slate-200/80 min-h-[calc(100vh-220px)]">
@@ -75,19 +85,21 @@
                     </label>
                     <input type="text" 
                            name="name" 
-                           value="{{ old('name', $currency->name ?? '') }}" 
+                           x-model="name"
+                           placeholder="Pound"
                            required 
                            class="w-full text-sm text-slate-800 bg-transparent border-0 p-0 focus:ring-0 outline-none">
                 </div>
 
-                <!-- Field 2: Code * -->
+                <!-- Field 2: Abbreviation * -->
                 <div class="relative border border-slate-300 rounded-md px-3.5 pt-3 pb-2.5 bg-white shadow-2xs focus-within:border-indigo-600 transition">
                     <label class="absolute -top-2 left-3 bg-white px-1 text-[11px] text-slate-500 font-medium leading-none select-none">
-                        Code *
+                        Abbreviation *
                     </label>
                     <input type="text" 
-                           name="code" 
-                           value="{{ old('code', $currency->code ?? '') }}" 
+                           name="description" 
+                           x-model="description"
+                           placeholder="GBP"
                            required 
                            class="w-full text-sm text-slate-800 bg-transparent border-0 p-0 focus:ring-0 outline-none">
                 </div>
@@ -99,8 +111,21 @@
                     </label>
                     <input type="text" 
                            name="symbol" 
-                           value="{{ old('symbol', $currency->symbol ?? '') }}" 
+                           x-model="symbol"
+                           placeholder="£"
                            required 
+                           class="w-full text-sm text-slate-800 bg-transparent border-0 p-0 focus:ring-0 outline-none">
+                </div>
+
+                <!-- Field 4: HTML encode Symbol -->
+                <div class="relative border border-slate-300 rounded-md px-3.5 pt-3 pb-2.5 bg-white shadow-2xs focus-within:border-indigo-600 transition">
+                    <label class="absolute -top-2 left-3 bg-white px-1 text-[11px] text-slate-500 font-medium leading-none select-none">
+                        HTML encode Symbol
+                    </label>
+                    <input type="text" 
+                           name="encode_html_symbol" 
+                           x-model="encodeHtmlSymbol"
+                           placeholder="&#163;"
                            class="w-full text-sm text-slate-800 bg-transparent border-0 p-0 focus:ring-0 outline-none">
                 </div>
             </form>
@@ -108,3 +133,21 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+function currencyFormPage() {
+    return {
+        name: @json(old('name', $currency->name ?? '')),
+        description: @json(old('description', old('code', $currency->description ?? ''))),
+        symbol: @json(old('symbol', $currency->symbol ?? '')),
+        encodeHtmlSymbol: @json(old('encode_html_symbol', $currency->encode_html_symbol ?? '')),
+        get canSave() {
+            return String(this.name || '').trim() !== '' &&
+                   String(this.description || '').trim() !== '' &&
+                   String(this.symbol || '').trim() !== '';
+        },
+    };
+}
+</script>
+@endpush

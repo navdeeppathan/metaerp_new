@@ -84,8 +84,8 @@
                 <div class="relative border border-slate-300 rounded-md px-3 pt-2 pb-1.5 bg-white focus-within:border-indigo-600 transition">
                     <select x-model="selectedModule" class="w-full bg-transparent text-xs text-slate-800 focus:outline-none cursor-pointer appearance-none pr-6">
                         <option value="" disabled selected>Select Module</option>
-                        @foreach($modules as $m)
-                        <option value="{{ $m }}">{{ $m }}</option>
+                        @foreach($modules as $enumKey => $label)
+                        <option value="{{ $enumKey }}">{{ $label }}</option>
                         @endforeach
                     </select>
                     <span class="material-icons absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm pointer-events-none">arrow_drop_down</span>
@@ -95,8 +95,8 @@
                 <div class="relative border border-slate-300 rounded-md px-3 pt-2 pb-1.5 bg-white focus-within:border-indigo-600 transition">
                     <select x-model="selectedAccessType" class="w-full bg-transparent text-xs text-slate-800 focus:outline-none cursor-pointer appearance-none pr-6">
                         <option value="" disabled selected>Select Access Type</option>
-                        @foreach($accessTypes as $at)
-                        <option value="{{ $at }}">{{ $at }}</option>
+                        @foreach($accessTypes as $enumKey => $label)
+                        <option value="{{ $enumKey }}">{{ $label }}</option>
                         @endforeach
                     </select>
                     <span class="material-icons absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm pointer-events-none">arrow_drop_down</span>
@@ -127,8 +127,8 @@
                     <tbody class="divide-y divide-slate-100 text-slate-700">
                         <template x-for="(rule, idx) in rules" :key="idx">
                             <tr class="hover:bg-slate-50/60 transition">
-                                <td class="py-3 px-2 font-medium text-slate-800" x-text="rule.module"></td>
-                                <td class="py-3 px-2 text-slate-600" x-text="rule.accessType"></td>
+                                <td class="py-3 px-2 font-medium text-slate-800" x-text="moduleLabel(rule.module)"></td>
+                                <td class="py-3 px-2 text-slate-600" x-text="accessTypeLabel(rule.accessType)"></td>
                                 <td class="py-3 px-2 text-right">
                                     <button type="button" @click="removeRule(idx)" class="text-slate-400 hover:text-rose-600 p-1 rounded transition" title="Delete">
                                         <span class="material-icons text-sm">delete</span>
@@ -151,10 +151,18 @@
 <script>
 function accessGroupForm() {
     return {
-        name: '{{ isset($group) ? $group->name : '' }}',
+        name: @json(isset($group) ? $group->name : ''),
         selectedModule: '',
         selectedAccessType: '',
+        moduleLabels: @json($modules),
+        accessTypeLabels: @json($accessTypes),
         rules: @json(isset($group) ? $group->accessList->map(fn($a) => ['module' => $a->module, 'accessType' => $a->access_type ?? $a->accessType]) : []),
+        moduleLabel(val) {
+            return this.moduleLabels[val] || val;
+        },
+        accessTypeLabel(val) {
+            return this.accessTypeLabels[val] || val;
+        },
 
         addRule() {
             if (!this.selectedModule || !this.selectedAccessType) return;

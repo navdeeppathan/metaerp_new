@@ -550,14 +550,23 @@ function detachedNotesManager() {
         },
 
         viewNoteDetails(noteId) {
-            fetch(`/detached-notes/${noteId}`)
-                .then(res => res.json())
+            fetch(`/detached-notes/${noteId}`, {
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+                .then(res => {
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    return res.json();
+                })
                 .then(data => {
                     this.viewNote = data;
                     this.showViewModal = true;
                 })
                 .catch(err => {
                     console.error('Failed to load note details', err);
+                    if (window.showToast) window.showToast('Failed to load note details', 'error');
                 });
         },
 

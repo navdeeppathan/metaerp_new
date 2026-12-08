@@ -36,12 +36,12 @@
                                    @change="selectedItems = selectAll ? [{{ $templates->pluck('id')->join(',') }}] : []"
                                    class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-0 cursor-pointer">
                         </th>
-                        <th scope="col" class="py-4 px-6 font-semibold text-slate-800 text-xs sm:text-sm">
-                            <span class="inline-flex items-center gap-1 cursor-pointer">
-                                <span>Name</span>
-                                <span class="material-icons text-sm text-slate-500 leading-none">arrow_upward</span>
-                            </span>
-                        </th>
+                        @include('partials.bulk-actions-th', [
+                            'var' => 'selectedItems',
+                            'label' => 'Name',
+                            'action' => route('templates.bulk-destroy'),
+                            'allowed' => auth()->user()?->hasPermission('TEMPLATE', 'FULL') ?? false,
+                        ])
                         <th scope="col" class="py-4 px-6 font-semibold text-slate-800 text-xs sm:text-sm">
                             Code
                         </th>

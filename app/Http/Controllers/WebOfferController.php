@@ -61,11 +61,11 @@ class WebOfferController extends Controller
     public function create()
     {
         $offer = new Offer();
-        $offer->type = 'SELL';
+        $offer->type = '';
         $offer->status = 'OPEN';
 
-        $companies = Company::orderBy('name')->get();
-        $contacts = Contact::with(['addresses', 'addresses.representatives'])->orderBy('name')->get();
+        $companies = Company::where('active', true)->orderBy('name')->get();
+        $contacts = Contact::where('active', true)->with(['addresses', 'addresses.representatives'])->orderBy('name')->get();
         $currencies = Currency::orderBy('description')->get();
         $paymentTypes = PaymentType::orderBy('description')->get();
         $paymentTermsTypes = PaymentTermsType::orderBy('description')->get();
@@ -84,8 +84,8 @@ class WebOfferController extends Controller
     {
         $offer = Offer::findOrFail($id);
 
-        $companies = Company::orderBy('name')->get();
-        $contacts = Contact::with(['addresses', 'addresses.representatives'])->orderBy('name')->get();
+        $companies = Company::where('active', true)->orderBy('name')->get();
+        $contacts = Contact::where('active', true)->with(['addresses', 'addresses.representatives'])->orderBy('name')->get();
         $currencies = Currency::orderBy('description')->get();
         $paymentTypes = PaymentType::orderBy('description')->get();
         $paymentTermsTypes = PaymentTermsType::orderBy('description')->get();
@@ -115,18 +115,12 @@ class WebOfferController extends Controller
     {
         return $contacts->mapWithKeys(function($contact) {
             $addresses = $contact->addresses ?? collect();
-            if ($addresses->isEmpty()) {
-                $addresses = Address::where('contact_id', $contact->id)->get();
-            }
 
             $representatives = collect();
             foreach ($addresses as $addr) {
                 if ($addr->representatives && $addr->representatives->isNotEmpty()) {
                     $representatives = $representatives->merge($addr->representatives);
                 }
-            }
-            if ($representatives->isEmpty()) {
-                $representatives = Representative::where('contact_id', $contact->id)->get();
             }
 
             return [
@@ -396,17 +390,47 @@ class WebOfferController extends Controller
     public function destroy($id)
     {
         $offer = Offer::findOrFail($id);
-        $offer->delete();
+        $offer->active = false;
+        $offer->save();
 
         return redirect()->route('offers.index')->with('success', 'Offer data have been removed');
+    }
+
+    public function bulkDestroy(Request $request)
+    {
+        $ids = array_filter(array_map('intval', (array) $request->input('ids', [])));
+        if (!empty($ids)) {
+            Offer::whereIn('id', $ids)->update(['active' => 0]);
+        }
+        return redirect()->route('offers.index')->with('success', 'Selected offers have been removed');
+    }
+
+    public function updateStatus(Request $request, $id)
+    {
+        $offer = Offer::findOrFail($id);
+        $status = strtoupper((string) $request->input('status', 'OPEN'));
+        if (!in_array($status, ['OPEN', 'ACCEPTED', 'CANCELLED'], true)) {
+            $status = 'OPEN';
+        }
+        $offer->status = $status;
+        if ($status === 'CANCELLED') {
+            $offer->cancellation_date = now();
+            $offer->cancellation_reason = $request->input('reason');
+        } elseif ($status === 'ACCEPTED') {
+            $offer->close_date = now();
+        }
+        $offer->save();
+
+        return redirect()->route('offers.show', $offer->id)->with('success', "Offer marked as {$status}");
     }
 
     public function convertToContract($id)
     {
         $offer = Offer::findOrFail($id);
-        $offer->status = 'CONVERTED';
+        $offer->status = 'ACCEPTED';
+        $offer->close_date = now();
         $offer->save();
 
-        return redirect()->route('contracts.board')->with('success', "Offer {$offer->code} converted to contract!");
+        return redirect()->route('contracts.board')->with('success', "Offer " . ($offer->order_code ?? $offer->id) . " accepted!");
     }
 }

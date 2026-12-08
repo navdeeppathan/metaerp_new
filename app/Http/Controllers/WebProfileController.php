@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Archive;
 use App\Services\TotpService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -12,9 +13,16 @@ class WebProfileController extends Controller
     public function index(TotpService $totp)
     {
         $user = Auth::user();
-        $qrUrl = $totp->generateQRUrl($user);
 
-        return view('profile.index', compact('user', 'qrUrl'));
+        if (empty($user->secret)) {
+            $user->secret = $totp->generateSecret();
+            $user->save();
+        }
+
+        $qrUrl = $totp->generateQRUrl($user);
+        $signatureDataUri = $this->resolveSignatureDataUri($user);
+
+        return view('profile.index', compact('user', 'qrUrl', 'signatureDataUri'));
     }
 
     public function update(Request $request)
@@ -38,38 +46,144 @@ class WebProfileController extends Controller
     public function updatePassword(Request $request)
     {
         $validated = $request->validate([
-            'current_password' => 'required|string',
-            'password' => 'required|string|min:6|confirmed',
+            'password' => 'required|string|min:5|confirmed',
+        ], [
+            'password.required' => 'You must enter a password',
+            'password.min' => 'The password must be at least 5 characters',
+            'password.confirmed' => 'Passwords must match',
         ]);
 
         $user = Auth::user();
-        if (!Hash::check($validated['current_password'], $user->password)) {
-            return back()->withErrors(['current_password' => 'Current password does not match']);
-        }
-
         $user->password = Hash::make($validated['password']);
         $user->save();
 
-        return back()->with('success', 'Password changed successfully');
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'User data have been saved',
+                'redirect' => route('home'),
+            ]);
+        }
+
+        return redirect()->route('home')->with('success', 'User data have been saved');
     }
 
     public function toggle2fa(Request $request, TotpService $totp)
     {
         $user = Auth::user();
-        $code = $request->input('code');
+        $action = $request->input('action');
+        $code = trim((string) $request->input('code', ''));
 
-        if (!$user->enable2fa) {
-            // Verify code to enable
-            if (!$totp->validate($user, (string) $code)) {
-                return back()->withErrors(['code' => 'Invalid verification code. Please check your authenticator app.']);
-            }
-            $user->enable2fa = true;
-            $user->save();
-            return back()->with('success', 'Two-Factor Authentication is now ENABLED!');
-        } else {
+        if ($action === 'disable') {
             $user->enable2fa = false;
             $user->save();
-            return back()->with('info', 'Two-Factor Authentication has been disabled.');
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => true,
+                    'enable2fa' => false,
+                    'message' => 'Two-factor authentication has been disabled.',
+                ]);
+            }
+
+            return back()->with('info', 'Two-factor authentication has been disabled.');
         }
+
+        if (empty($user->secret)) {
+            $user->secret = $totp->generateSecret();
+            $user->save();
+        }
+
+        if (!$totp->validate($user, $code)) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Invalid code, try again.',
+                ], 422);
+            }
+
+            return back()->withErrors(['code' => 'Invalid code, try again.'])->withInput();
+        }
+
+        $user->enable2fa = true;
+        $user->save();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'enable2fa' => true,
+                'message' => 'User two-factor authentication has been enabled',
+            ]);
+        }
+
+        return back()->with('success', 'User two-factor authentication has been enabled');
+    }
+
+    public function uploadSignature(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:jpeg,jpg,png|max:5120',
+        ], [
+            'file.mimes' => 'Only JPEG and PNG files are allowed for signatures',
+        ]);
+
+        $user = Auth::user();
+        $file = $request->file('file');
+        $b64 = base64_encode(file_get_contents($file->getRealPath()));
+
+        $archive = Archive::create([
+            'content' => $b64,
+        ]);
+
+        $user->signature_file = $b64;
+        $user->signature_file_name = $file->getClientOriginalName();
+        $user->archive_signature_id = $archive->id;
+        $user->save();
+
+        $mime = $file->getMimeType() ?: $this->detectImageMime($b64);
+        $dataUri = 'data:' . $mime . ';base64,' . $b64;
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Signature have been uploaded',
+                'dataUri' => $dataUri,
+            ]);
+        }
+
+        return back()->with('success', 'Signature have been uploaded');
+    }
+
+    private function resolveSignatureDataUri($user): ?string
+    {
+        $b64 = $user->signature_file;
+
+        if (empty($b64) && !empty($user->archive_signature_id)) {
+            $archive = Archive::find($user->archive_signature_id);
+            if ($archive && !empty($archive->content)) {
+                $b64 = $archive->content;
+            }
+        }
+
+        if (empty($b64)) {
+            return null;
+        }
+
+        if (str_starts_with($b64, 'data:')) {
+            return $b64;
+        }
+
+        return 'data:' . $this->detectImageMime($b64) . ';base64,' . $b64;
+    }
+
+    private function detectImageMime(string $b64): string
+    {
+        if (str_starts_with($b64, 'iVBOR')) {
+            return 'image/png';
+        }
+        if (str_starts_with($b64, 'R0lG')) {
+            return 'image/gif';
+        }
+        return 'image/jpeg';
     }
 }

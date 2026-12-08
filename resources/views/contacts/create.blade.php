@@ -61,8 +61,8 @@
                 'id' => $b->id,
                 'description' => $b->description ?? '',
                 'name' => $b->name ?? '',
-                'sortCode' => $b->sortCode ?? '',
-                'accountNumber' => $b->accountNumber ?? '',
+                'sortCode' => $b->sort_code ?? $b->sortCode ?? '',
+                'accountNumber' => $b->account_number ?? $b->accountNumber ?? '',
                 'iban' => $b->iban ?? '',
                 'swift' => $b->swift ?? '',
             ];
@@ -78,45 +78,15 @@
             'swift' => '',
         ];
     }
+    $selectedCompanyId = old('companyId', $contact->company_id ?? '');
+    $selectedTypeIds = old('type_id') ? [(int) old('type_id')] : ($contact->exists ? $contact->typeIds : []);
+    $selectedTypeId = $selectedTypeIds[0] ?? '';
+    $selectedLanguageId = old('language_id', $contact->language_id ?? ($languages->first()?->id ?? 1));
 @endphp
 
 <div
     class="space-y-4 max-w-7xl mx-auto pb-12"
-    x-data="{
-        activeTab: 'basic-info',
-        addresses: {{ json_encode($initialAddresses) }},
-        bankAccounts: {{ json_encode($initialBankAccounts) }},
-        addAddress() {
-            this.addresses.push({
-                id: null,
-                addressName: '',
-                addressLine1: '',
-                addressLine2: '',
-                country_id: '',
-                state: '',
-                city: '',
-                postalCode: '',
-                postalBox: '',
-                forGoogleMapsSearch: '',
-                contact_person: { name: '', job_title: '', email: '', phone: '', phone2: '', mobile: '', department: '' }
-            });
-        },
-        removeAddress(index) {
-            if (this.addresses.length > 1) {
-                this.addresses.splice(index, 1);
-            }
-        },
-        addAccount() {
-            this.bankAccounts.push({ id: null, description: '', name: '', sortCode: '', accountNumber: '', iban: '', swift: '' });
-        },
-        removeAccount(index) {
-            if (this.bankAccounts.length > 1) {
-                this.bankAccounts.splice(index, 1);
-            } else {
-                this.bankAccounts = [{ id: null, description: '', name: '', sortCode: '', accountNumber: '', iban: '', swift: '' }];
-            }
-        }
-    }"
+    x-data="contactFormPage()"
 >
     <!-- Back Link & Header -->
     <div>
@@ -135,8 +105,12 @@
 
             <!-- Top Actions -->
             <div class="flex items-center gap-3">
-                <!-- Permission Warning Pill (Matching Image 2) -->
-                <div class="inline-flex items-center gap-1.5 p-2 px-3 bg-red-50 border border-red-200/80 rounded-xl text-red-600 text-xs shadow-2xs">
+                <!-- Dynamic Permission Warning Pill (Matches React ContactForm.js checkIfCanSave) -->
+                <div
+                    x-show="selectedCompanyId !== '' && !canEditCompany"
+                    x-cloak
+                    class="inline-flex items-center gap-1.5 p-2 px-3 bg-red-50 border border-red-200/80 rounded-xl text-red-600 text-xs shadow-2xs"
+                >
                     <span class="material-icons-outlined text-base text-red-500">error_outline</span>
                     <span>You don't have permission to edit for this company</span>
                 </div>
@@ -148,7 +122,7 @@
                         @method('DELETE')
                         <button
                             type="submit"
-                            class="inline-flex items-center gap-1.5 px-5 py-2 bg-[#4f46e5] hover:bg-[#4338ca] text-white text-sm font-semibold rounded-full shadow-xs transition-colors"
+                            class="inline-flex items-center gap-1.5 px-5 py-2 bg-[#4f46e5] hover:bg-[#4338ca] text-white text-sm font-semibold rounded-full shadow-xs transition-colors cursor-pointer"
                         >
                             <span class="material-icons-outlined text-base">delete</span>
                             <span>Remove</span>
@@ -161,7 +135,11 @@
                 <button
                     type="submit"
                     form="contact-form"
-                    class="inline-flex items-center px-6 py-2 {{ $contact->exists ? 'bg-slate-200 text-slate-700 hover:bg-[#4f46e5] hover:text-white' : 'bg-slate-200 text-slate-400 hover:bg-[#4f46e5] hover:text-white' }} text-sm font-semibold rounded-full shadow-xs transition-colors"
+                    :disabled="selectedCompanyId !== '' && !canEditCompany"
+                    :class="(selectedCompanyId === '' || canEditCompany)
+                        ? 'bg-[#4f46e5] hover:bg-[#4338ca] text-white cursor-pointer'
+                        : 'bg-slate-200 text-slate-400 cursor-not-allowed'"
+                    class="inline-flex items-center px-6 py-2 text-sm font-semibold rounded-full shadow-xs transition-colors"
                 >
                     Save
                 </button>
@@ -271,11 +249,12 @@
                         <select
                             name="companyId"
                             id="companyId"
+                            x-model="selectedCompanyId"
                             class="peer w-full px-3.5 py-3 rounded border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none transition-colors appearance-none cursor-pointer"
                         >
                             <option value="">Meta company</option>
                             @foreach($companies as $cmp)
-                                <option value="{{ $cmp->id }}" {{ old('companyId', $contact->companyId) == $cmp->id ? 'selected' : '' }}>
+                                <option value="{{ $cmp->id }}" {{ (string) $selectedCompanyId === (string) $cmp->id ? 'selected' : '' }}>
                                     {{ $cmp->name }}
                                 </option>
                             @endforeach
@@ -293,19 +272,19 @@
                 <!-- Row 2: Types (full-width) -->
                 <div class="relative">
                     <select
-                        name="types"
-                        id="types"
+                        name="type_id"
+                        id="type_id"
                         class="peer w-full px-3.5 py-3 rounded border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none transition-colors appearance-none cursor-pointer"
                     >
                         <option value="">Types</option>
-                        @foreach(['SUPPLIER', 'CUSTOMER', 'BROKER', 'CARRIER', 'SERVICE_PROVIDER'] as $typeOpt)
-                            <option value="{{ $typeOpt }}" {{ old('types', $contact->types) === $typeOpt ? 'selected' : '' }}>
-                                {{ $typeOpt }}
+                        @foreach($types as $typeOpt)
+                            <option value="{{ $typeOpt->id }}" {{ (string) $selectedTypeId === (string) $typeOpt->id ? 'selected' : '' }}>
+                                {{ $typeOpt->name }}
                             </option>
                         @endforeach
                     </select>
                     <label
-                        for="types"
+                        for="type_id"
                         class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
                     >
                         Types
@@ -318,19 +297,19 @@
                     <!-- Template language * -->
                     <div class="relative">
                         <select
-                            name="template_language"
-                            id="template_language"
+                            name="language_id"
+                            id="language_id"
                             class="peer w-full px-3.5 py-3 rounded border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none transition-colors appearance-none cursor-pointer"
                         >
                             <option value="">Template language</option>
-                            @foreach(['English', 'Arabic', 'Spanish', 'French', 'German'] as $lang)
-                                <option value="{{ $lang }}" {{ old('template_language', $contact->template_language ?? 'English') === $lang ? 'selected' : '' }}>
-                                    {{ $lang }}
+                            @foreach($languages as $lang)
+                                <option value="{{ $lang->id }}" {{ (string) $selectedLanguageId === (string) $lang->id ? 'selected' : '' }}>
+                                    {{ $lang->name }}
                                 </option>
                             @endforeach
                         </select>
                         <label
-                            for="template_language"
+                            for="language_id"
                             class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
                         >
                             Template language <span class="text-slate-400">*</span>
@@ -343,6 +322,7 @@
                         <select
                             name="countryId"
                             id="countryId"
+                            required
                             class="peer w-full px-3.5 py-3 rounded border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none transition-colors appearance-none cursor-pointer"
                         >
                             <option value="">Country</option>
@@ -1000,3 +980,51 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+function contactFormPage() {
+    return {
+        activeTab: 'basic-info',
+        selectedCompanyId: @json((string) $selectedCompanyId),
+        allowedCompanyIds: @json($allowedCompanyIds),
+        addresses: @json($initialAddresses),
+        bankAccounts: @json($initialBankAccounts),
+        get canEditCompany() {
+            if (!this.selectedCompanyId) return true;
+            return this.allowedCompanyIds.includes(Number(this.selectedCompanyId));
+        },
+        addAddress() {
+            this.addresses.push({
+                id: null,
+                addressName: '',
+                addressLine1: '',
+                addressLine2: '',
+                country_id: '',
+                state: '',
+                city: '',
+                postalCode: '',
+                postalBox: '',
+                forGoogleMapsSearch: '',
+                contact_person: { name: '', job_title: '', email: '', phone: '', phone2: '', mobile: '', department: '' }
+            });
+        },
+        removeAddress(index) {
+            if (this.addresses.length > 1) {
+                this.addresses.splice(index, 1);
+            }
+        },
+        addAccount() {
+            this.bankAccounts.push({ id: null, description: '', name: '', sortCode: '', accountNumber: '', iban: '', swift: '' });
+        },
+        removeAccount(index) {
+            if (this.bankAccounts.length > 1) {
+                this.bankAccounts.splice(index, 1);
+            } else {
+                this.bankAccounts = [{ id: null, description: '', name: '', sortCode: '', accountNumber: '', iban: '', swift: '' }];
+            }
+        },
+    };
+}
+</script>
+@endpush

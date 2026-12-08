@@ -8,7 +8,6 @@
          selectedItems: [],
          selectAll: false,
          toggleSelectAll() {
-             this.selectAll = !this.selectAll;
              this.selectedItems = this.selectAll ? [{{ $offers->pluck('id')->join(',') }}] : [];
          }
      }">
@@ -63,9 +62,12 @@
                                 class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-0 cursor-pointer"
                             >
                         </th>
-                        <th scope="col" class="py-4 px-6 font-semibold text-slate-800 text-xs sm:text-sm">
-                            id
-                        </th>
+                        @include('partials.bulk-actions-th', [
+                            'var' => 'selectedItems',
+                            'label' => 'id',
+                            'action' => route('offers.bulk-destroy'),
+                            'allowed' => auth()->user()?->hasPermission('OFFER', 'FULL') ?? false,
+                        ])
                         <th scope="col" class="py-4 px-6 font-semibold text-slate-800 text-xs sm:text-sm">
                             Status
                         </th>

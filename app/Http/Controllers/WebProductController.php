@@ -144,4 +144,13 @@ class WebProductController extends Controller
         $product->update(['active' => false]);
         return redirect()->route('products.index')->with('success', 'Product data have been removed');
     }
+
+    public function bulkDestroy(Request $request)
+    {
+        $ids = array_filter(array_map('intval', (array) $request->input('ids', [])));
+        if (!empty($ids)) {
+            Product::whereIn('id', $ids)->update(['active' => 0]);
+        }
+        return redirect()->route('products.index')->with('success', 'Selected products have been removed');
+    }
 }

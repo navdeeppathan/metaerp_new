@@ -46,9 +46,12 @@
                                    @change="selectedItems = selectAll ? [{{ $paymentTerms->pluck('id')->join(',') }}] : []"
                                    class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-0 cursor-pointer">
                         </th>
-                        <th scope="col" class="py-4 px-6 font-semibold text-slate-800 text-xs sm:text-sm">
-                            Description
-                        </th>
+                        @include('partials.bulk-actions-th', [
+                            'var' => 'selectedItems',
+                            'label' => 'Description',
+                            'action' => route('settings.bulk-destroy', 'payment-terms'),
+                            'allowed' => auth()->user()?->hasPermission('SYSTEM_SETTINGS', 'FULL') ?? false,
+                        ])
                     </tr>
                 </thead>
                 <tbody class="text-xs sm:text-sm">

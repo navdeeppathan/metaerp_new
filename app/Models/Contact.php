@@ -123,12 +123,7 @@ class Contact extends Model
 
     public function bankAccounts()
     {
-        return $this->hasMany(BankAccount::class, 'id', 'id')->whereRaw('1 = 0');
-    }
-
-    public function getBankAccountsAttribute()
-    {
-        return collect([]);
+        return $this->belongsToMany(BankAccount::class, 'contacts_bank_accounts', 'contact_id', 'bank_accounts_id');
     }
 
     public function getCodeMetaAttribute()

@@ -71,4 +71,13 @@ class WebTemplateController extends Controller
 
         return redirect()->route('templates.show', $template->id)->with('success', 'Template data have been saved');
     }
+
+    public function bulkDestroy(Request $request)
+    {
+        $ids = array_filter(array_map('intval', (array) $request->input('ids', [])));
+        if (!empty($ids)) {
+            Template::whereIn('id', $ids)->delete();
+        }
+        return redirect()->route('templates.index')->with('success', 'Selected templates have been removed');
+    }
 }

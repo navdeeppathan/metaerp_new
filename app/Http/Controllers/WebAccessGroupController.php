@@ -9,26 +9,28 @@ use Illuminate\Http\Request;
 class WebAccessGroupController extends Controller
 {
     public const MODULES = [
-        'Access Control',
-        'Company',
-        'Contact',
-        'Contract',
-        'Country',
-        'Delete documents',
-        'Detached notes',
-        'Logs',
-        'Move backward',
-        'Offers',
-        'Products',
-        'Reactivate contract',
-        'Users',
-        'System Settings',
-        'Templates',
+        'ACCESS_CONTROL' => 'Access Control',
+        'COMPANY' => 'Company',
+        'CONTACT' => 'Contact',
+        'CONTRACT' => 'Contract',
+        'CONTRACT_CHANGE_STATE' => 'Contract Change State',
+        'COUNTRY' => 'Country',
+        'DASHBOARD' => 'Dashboard',
+        'GENERATED_FILE' => 'Delete documents',
+        'DETACHED_NOTES' => 'Detached notes',
+        'LOG' => 'Logs',
+        'MOVE_BACKWARD' => 'Move backward',
+        'OFFER' => 'Offers',
+        'PRODUCT' => 'Products',
+        'REACTIVATE_CONTRACT' => 'Reactivate contract',
+        'SYSTEM_SETTINGS' => 'System Settings',
+        'TEMPLATE' => 'Templates',
+        'USERS' => 'Users',
     ];
 
     public const ACCESS_TYPES = [
-        'Read',
-        'Full access',
+        'READ' => 'Read',
+        'FULL' => 'Full access',
     ];
 
     public function index(Request $request)
@@ -85,11 +87,13 @@ class WebAccessGroupController extends Controller
         }
 
         foreach ($rules as $r) {
-            if (!empty($r['module']) && !empty($r['accessType'])) {
+            $mod = $this->normalizeModule($r['module'] ?? '');
+            $type = $this->normalizeAccessType($r['accessType'] ?? $r['access_type'] ?? '');
+            if ($mod && $type) {
                 Access::create([
                     'accessgroup_id' => $group->id,
-                    'module' => $r['module'],
-                    'accessType' => $r['accessType'],
+                    'module' => $mod,
+                    'access_type' => $type,
                     'active' => true,
                     'version' => 0,
                 ]);
@@ -99,12 +103,14 @@ class WebAccessGroupController extends Controller
         // Matrix fallback
         if ($request->has('matrix')) {
             foreach ($request->input('matrix', []) as $mod => $actions) {
+                $normMod = $this->normalizeModule($mod);
                 foreach ($actions as $act => $enabled) {
-                    if ($enabled) {
+                    $normAct = $this->normalizeAccessType($act);
+                    if ($enabled && $normMod && $normAct) {
                         Access::create([
                             'accessgroup_id' => $group->id,
-                            'module' => $mod,
-                            'accessType' => $act,
+                            'module' => $normMod,
+                            'access_type' => $normAct,
                             'active' => true,
                             'version' => 0,
                         ]);
@@ -129,11 +135,13 @@ class WebAccessGroupController extends Controller
         }
 
         foreach ($rules as $r) {
-            if (!empty($r['module']) && !empty($r['accessType'])) {
+            $mod = $this->normalizeModule($r['module'] ?? '');
+            $type = $this->normalizeAccessType($r['accessType'] ?? $r['access_type'] ?? '');
+            if ($mod && $type) {
                 Access::create([
                     'accessgroup_id' => $group->id,
-                    'module' => $r['module'],
-                    'accessType' => $r['accessType'],
+                    'module' => $mod,
+                    'access_type' => $type,
                     'active' => true,
                     'version' => 0,
                 ]);
@@ -142,12 +150,14 @@ class WebAccessGroupController extends Controller
 
         if ($request->has('matrix')) {
             foreach ($request->input('matrix', []) as $mod => $actions) {
+                $normMod = $this->normalizeModule($mod);
                 foreach ($actions as $act => $enabled) {
-                    if ($enabled) {
+                    $normAct = $this->normalizeAccessType($act);
+                    if ($enabled && $normMod && $normAct) {
                         Access::create([
                             'accessgroup_id' => $group->id,
-                            'module' => $mod,
-                            'accessType' => $act,
+                            'module' => $normMod,
+                            'access_type' => $normAct,
                             'active' => true,
                             'version' => 0,
                         ]);
@@ -159,11 +169,54 @@ class WebAccessGroupController extends Controller
         return redirect()->route('accessgroups.index')->with('success', 'AccessGroup data have been saved');
     }
 
+    private function normalizeModule(?string $value): ?string
+    {
+        $val = trim((string) $value);
+        if ($val === '') {
+            return null;
+        }
+        if (array_key_exists(strtoupper($val), self::MODULES)) {
+            return strtoupper($val);
+        }
+        foreach (self::MODULES as $enum => $label) {
+            if (strcasecmp($val, $label) === 0) {
+                return $enum;
+            }
+        }
+        return null;
+    }
+
+    private function normalizeAccessType(?string $value): ?string
+    {
+        $val = trim((string) $value);
+        if ($val === '') {
+            return null;
+        }
+        if (array_key_exists(strtoupper($val), self::ACCESS_TYPES)) {
+            return strtoupper($val);
+        }
+        foreach (self::ACCESS_TYPES as $enum => $label) {
+            if (strcasecmp($val, $label) === 0) {
+                return $enum;
+            }
+        }
+        return null;
+    }
+
     public function destroy($id)
     {
         $group = AccessGroup::findOrFail($id);
         $group->update(['active' => false]);
 
         return redirect()->route('accessgroups.index')->with('success', 'AccessGroup data have been removed');
+    }
+
+    public function bulkDestroy(Request $request)
+    {
+        $ids = array_filter(array_map('intval', (array) $request->input('ids', [])));
+        if (!empty($ids)) {
+            AccessGroup::whereIn('id', $ids)->update(['active' => 0]);
+        }
+        return redirect()->route('accessgroups.index')->with('success', 'Selected access groups have been removed');
     }
 }

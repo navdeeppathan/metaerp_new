@@ -66,12 +66,22 @@ class WebUserController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'username' => 'nullable|string|max:191',
-            'password' => 'required|string|min:6',
+            'password' => 'required|string|min:5|confirmed',
             'role' => 'nullable|string',
             'occupation' => 'nullable|string',
+            'photo' => 'nullable|image|mimes:jpeg,jpg,png|max:5120',
         ]);
 
         $finalUsername = $username ?: ($validated['username'] ?? ($request->input('name') . rand(100, 999)));
+        if (User::where('username', $finalUsername)->exists()) {
+            return back()->withErrors(['email_prefix' => "User {$finalUsername} already exists."])->withInput();
+        }
+
+        $photoUrl = null;
+        if ($request->hasFile('photo')) {
+            $path = $request->file('photo')->store('avatars', 'public');
+            $photoUrl = '/storage/' . $path;
+        }
 
         $user = User::create([
             'name' => $validated['name'],
@@ -80,6 +90,7 @@ class WebUserController extends Controller
             'password' => Hash::make($validated['password']),
             'occupation' => $request->input('occupation', 'Staff'),
             'role' => $request->input('role', 'ROLE_USER'),
+            'photo_url' => $photoUrl,
             'active' => $request->boolean('active', true),
             'secret' => $totp->generateSecret(),
             'enable2fa' => $request->boolean('enable2fa'),
@@ -112,7 +123,27 @@ class WebUserController extends Controller
     public function update(Request $request, $id)
     {
         $user = User::findOrFail($id);
+        $request->validate([
+            'photo' => 'nullable|image|mimes:jpeg,jpg,png|max:5120',
+        ]);
+
         $data = $request->only(['name', 'occupation', 'role']);
+
+        if ($request->filled('email_prefix')) {
+            $domain = $request->input('domain', '@metaenterprices.co.uk');
+            $newUsername = $request->input('email_prefix') . (str_starts_with($domain, '@') ? $domain : '@' . $domain);
+            if ($newUsername !== $user->username && User::where('username', $newUsername)->where('id', '!=', $user->id)->exists()) {
+                return back()->withErrors(['email_prefix' => "User {$newUsername} already exists."])->withInput();
+            }
+            $data['username'] = $newUsername;
+        }
+
+        if ($request->hasFile('photo')) {
+            $path = $request->file('photo')->store('avatars', 'public');
+            $data['photo_url'] = '/storage/' . $path;
+        } elseif ($request->boolean('remove_photo')) {
+            $data['photo_url'] = null;
+        }
 
         // Handle active/status properly
         if ($request->has('status')) {
@@ -179,5 +210,16 @@ class WebUserController extends Controller
             return back()->with('success', 'Digital signature uploaded');
         }
         return back()->with('error', 'No file was provided');
+    }
+
+    public function bulkDestroy(Request $request)
+    {
+        $ids = array_filter(array_map('intval', (array) $request->input('ids', [])));
+        $authId = auth()->id();
+        $ids = array_values(array_diff($ids, [$authId]));
+        if (!empty($ids)) {
+            User::whereIn('id', $ids)->update(['active' => 0]);
+        }
+        return redirect()->route('users.index')->with('success', 'Selected users have been removed');
     }
 }

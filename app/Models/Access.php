@@ -12,6 +12,7 @@ class Access extends Model
 
     protected $fillable = [
         'access_type',
+        'accessType',
         'active',
         'module',
         'version',
@@ -36,7 +37,6 @@ class Access extends Model
     public function setAccessTypeAttribute($value)
     {
         $this->attributes['access_type'] = $value;
-        $this->attributes['accessType'] = $value;
     }
 }
 

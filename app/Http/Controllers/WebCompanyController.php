@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Archive;
 use App\Models\Company;
 use App\Models\Country;
 use App\Models\Address;
@@ -63,7 +64,12 @@ class WebCompanyController extends Controller
     {
         $company = Company::with(['address', 'bankAccounts'])->findOrFail($id);
         $countries = Country::where('active', true)->orderBy('name')->get();
-        return view('companies.create', compact('company', 'countries'));
+        $mediaPreviews = [
+            'logo' => $this->resolveCompanyMediaUri($company, 'logo'),
+            'stamp' => $this->resolveCompanyMediaUri($company, 'stamp'),
+            'footer' => $this->resolveCompanyMediaUri($company, 'footer'),
+        ];
+        return view('companies.create', compact('company', 'countries', 'mediaPreviews'));
     }
 
     public function store(Request $request)
@@ -80,54 +86,49 @@ class WebCompanyController extends Controller
             'domain' => 'nullable|string',
             'webSite' => 'nullable|string',
             'countryId' => 'nullable|exists:countries,id',
+            'logo' => 'nullable|image|mimes:jpeg,jpg,png|max:5120',
+            'stamp' => 'nullable|image|mimes:jpeg,jpg,png|max:5120',
+            'footer' => 'nullable|image|mimes:jpeg,jpg,png|max:5120',
         ]);
 
-        $company = Company::create(array_merge($validated, ['active' => 1]));
+        $company = Company::create([
+            'name' => $validated['name'],
+            'code' => $validated['code'],
+            'company_number' => $validated['companyNumber'] ?? null,
+            'vat_number' => $validated['vatNumber'] ?? null,
+            'eori_number' => $validated['eoriNumber'] ?? null,
+            'phone_number' => $validated['phoneNumber'] ?? null,
+            'fax_number' => $validated['faxNumber'] ?? null,
+            'email' => $validated['email'] ?? null,
+            'domain_name' => $validated['domain'] ?? null,
+            'web_site' => $validated['webSite'] ?? null,
+            'country_id' => $validated['countryId'] ?? null,
+            'country_company_id' => $validated['countryId'] ?? null,
+            'active' => 1,
+        ]);
+
+        $this->saveUploadedCompanyMedia($request, $company);
 
         // Address handling
         if ($request->filled('addressName') || $request->filled('addressLine1') || $request->filled('city')) {
             $addr = Address::create([
-                'addressName' => $request->input('addressName', 'Main Office'),
-                'addressLine1' => $request->input('addressLine1'),
-                'addressLine2' => $request->input('addressLine2'),
+                'active' => true,
+                'address_name' => $request->input('addressName', 'Main Office'),
+                'address_line1' => $request->input('addressLine1'),
+                'address_line2' => $request->input('addressLine2'),
                 'state' => $request->input('state'),
                 'city' => $request->input('city'),
-                'postalCode' => $request->input('postalCode'),
-                'postalBox' => $request->input('postalBox'),
-                'forGoogleMapsSearch' => $request->input('forGoogleMapsSearch'),
+                'postal_code' => $request->input('postalCode'),
+                'postal_box' => $request->input('postalBox'),
+                'for_google_maps_search' => $request->input('forGoogleMapsSearch'),
                 'country_id' => $validated['countryId'] ?? null,
-                'company_id' => $company->id,
             ]);
             $company->address_id = $addr->id;
             $company->save();
         }
 
-        // Bank Accounts array handling
-        if ($request->has('bank_accounts') && is_array($request->input('bank_accounts'))) {
-            foreach ($request->input('bank_accounts') as $accountData) {
-                if (!empty($accountData['name']) || !empty($accountData['accountNumber']) || !empty($accountData['iban']) || !empty($accountData['description'])) {
-                    BankAccount::create([
-                        'company_id' => $company->id,
-                        'description' => $accountData['description'] ?? null,
-                        'name' => $accountData['name'] ?? 'Primary Account',
-                        'sortCode' => $accountData['sortCode'] ?? null,
-                        'accountNumber' => $accountData['accountNumber'] ?? null,
-                        'iban' => $accountData['iban'] ?? null,
-                        'swift' => $accountData['swift'] ?? null,
-                    ]);
-                }
-            }
-        } elseif ($request->filled('bank_name') || $request->filled('accountNumber') || $request->filled('iban')) {
-            BankAccount::create([
-                'company_id' => $company->id,
-                'description' => $request->input('description'),
-                'name' => $request->input('bank_name', 'Primary Account'),
-                'sortCode' => $request->input('sortCode'),
-                'accountNumber' => $request->input('accountNumber'),
-                'iban' => $request->input('iban'),
-                'swift' => $request->input('swift'),
-            ]);
-        }
+        // Bank Accounts array handling (via companies_bank_accounts pivot)
+        $this->syncCompanyBankAccounts($request, $company);
 
         return redirect()->route('companies.show', $company->id)->with('success', 'Meta group data have been saved');
     }
@@ -135,6 +136,14 @@ class WebCompanyController extends Controller
     public function update(Request $request, $id)
     {
         $company = Company::findOrFail($id);
+
+        $request->validate([
+            'name' => 'required|string|max:255',
+            'code' => 'required|string|max:64',
+            'logo' => 'nullable|image|mimes:jpeg,jpg,png|max:5120',
+            'stamp' => 'nullable|image|mimes:jpeg,jpg,png|max:5120',
+            'footer' => 'nullable|image|mimes:jpeg,jpg,png|max:5120',
+        ]);
 
         $company->update($request->only([
             'name', 'code', 'companyNumber', 'vatNumber', 'eoriNumber',
@@ -144,63 +153,40 @@ class WebCompanyController extends Controller
             'active',
         ]));
 
+        $this->saveUploadedCompanyMedia($request, $company);
+
         // Address handling
         if ($company->address) {
-            $company->address->update($request->only([
-                'addressName', 'addressLine1', 'addressLine2', 'state', 'city',
-                'postalCode', 'postalBox', 'forGoogleMapsSearch'
-            ]));
-            if ($request->filled('countryId')) {
-                $company->address->country_id = $request->input('countryId');
-                $company->address->save();
-            }
-        } elseif ($request->filled('addressName') || $request->filled('addressLine1') || $request->filled('city')) {
-            $addr = Address::create([
-                'addressName' => $request->input('addressName', 'Main Office'),
-                'addressLine1' => $request->input('addressLine1'),
-                'addressLine2' => $request->input('addressLine2'),
+            $company->address->update([
+                'address_name' => $request->input('addressName'),
+                'address_line1' => $request->input('addressLine1'),
+                'address_line2' => $request->input('addressLine2'),
                 'state' => $request->input('state'),
                 'city' => $request->input('city'),
-                'postalCode' => $request->input('postalCode'),
-                'postalBox' => $request->input('postalBox'),
-                'forGoogleMapsSearch' => $request->input('forGoogleMapsSearch'),
+                'postal_code' => $request->input('postalCode'),
+                'postal_box' => $request->input('postalBox'),
+                'for_google_maps_search' => $request->input('forGoogleMapsSearch'),
+                'country_id' => $request->input('countryId') ?: $company->address->country_id,
+            ]);
+        } elseif ($request->filled('addressName') || $request->filled('addressLine1') || $request->filled('city')) {
+            $addr = Address::create([
+                'active' => true,
+                'address_name' => $request->input('addressName', 'Main Office'),
+                'address_line1' => $request->input('addressLine1'),
+                'address_line2' => $request->input('addressLine2'),
+                'state' => $request->input('state'),
+                'city' => $request->input('city'),
+                'postal_code' => $request->input('postalCode'),
+                'postal_box' => $request->input('postalBox'),
+                'for_google_maps_search' => $request->input('forGoogleMapsSearch'),
                 'country_id' => $request->input('countryId'),
-                'company_id' => $company->id,
             ]);
             $company->address_id = $addr->id;
             $company->save();
         }
 
-        // Bank Accounts array handling
-        if ($request->has('bank_accounts') && is_array($request->input('bank_accounts'))) {
-            foreach ($request->input('bank_accounts') as $accountData) {
-                if (!empty($accountData['name']) || !empty($accountData['accountNumber']) || !empty($accountData['iban']) || !empty($accountData['description'])) {
-                    if (!empty($accountData['id'])) {
-                        $ba = BankAccount::where('id', $accountData['id'])->where('company_id', $company->id)->first();
-                        if ($ba) {
-                            $ba->update([
-                                'description' => $accountData['description'] ?? null,
-                                'name' => $accountData['name'] ?? null,
-                                'sortCode' => $accountData['sortCode'] ?? null,
-                                'accountNumber' => $accountData['accountNumber'] ?? null,
-                                'iban' => $accountData['iban'] ?? null,
-                                'swift' => $accountData['swift'] ?? null,
-                            ]);
-                            continue;
-                        }
-                    }
-                    BankAccount::create([
-                        'company_id' => $company->id,
-                        'description' => $accountData['description'] ?? null,
-                        'name' => $accountData['name'] ?? 'Primary Account',
-                        'sortCode' => $accountData['sortCode'] ?? null,
-                        'accountNumber' => $accountData['accountNumber'] ?? null,
-                        'iban' => $accountData['iban'] ?? null,
-                        'swift' => $accountData['swift'] ?? null,
-                    ]);
-                }
-            }
-        }
+        // Bank Accounts array handling (via companies_bank_accounts pivot)
+        $this->syncCompanyBankAccounts($request, $company);
 
         return redirect()->route('companies.show', $company->id)->with('success', 'Meta group data have been saved');
     }
@@ -210,6 +196,15 @@ class WebCompanyController extends Controller
         $company = Company::findOrFail($id);
         $company->update(['active' => 0]);
         return redirect()->route('companies.index')->with('success', 'Meta group data have been removed');
+    }
+
+    public function bulkDestroy(Request $request)
+    {
+        $ids = array_filter(array_map('intval', (array) $request->input('ids', [])));
+        if (!empty($ids)) {
+            Company::whereIn('id', $ids)->update(['active' => 0]);
+        }
+        return redirect()->route('companies.index')->with('success', 'Selected companies have been removed');
     }
 
     public function uploadMedia(Request $request, $id)
@@ -233,5 +228,120 @@ class WebCompanyController extends Controller
         }
 
         return back()->with('error', 'No file was uploaded');
+    }
+
+    private function syncCompanyBankAccounts(Request $request, Company $company): void
+    {
+        if (!$request->has('bank_accounts') || !is_array($request->input('bank_accounts'))) {
+            return;
+        }
+
+        $existingIds = $company->bankAccounts()->pluck('bankaccounts.id')->all();
+        $keepIds = [];
+
+        foreach ($request->input('bank_accounts') as $accountData) {
+            $hasData = !empty($accountData['name'])
+                || !empty($accountData['accountNumber'])
+                || !empty($accountData['iban'])
+                || !empty($accountData['description'])
+                || !empty($accountData['sortCode'])
+                || !empty($accountData['swift']);
+
+            if (!$hasData) {
+                continue;
+            }
+
+            $attrs = [
+                'description' => $accountData['description'] ?? null,
+                'name' => $accountData['name'] ?: 'Primary Account',
+                'sort_code' => $accountData['sortCode'] ?? null,
+                'account_number' => $accountData['accountNumber'] ?? null,
+                'iban' => $accountData['iban'] ?? null,
+                'swift' => $accountData['swift'] ?? null,
+            ];
+
+            if (!empty($accountData['id']) && in_array((int) $accountData['id'], $existingIds, true)) {
+                $ba = BankAccount::find((int) $accountData['id']);
+                if ($ba) {
+                    $ba->update($attrs);
+                    $keepIds[] = $ba->id;
+                    continue;
+                }
+            }
+
+            $ba = BankAccount::create($attrs);
+            $keepIds[] = $ba->id;
+        }
+
+        $company->bankAccounts()->sync($keepIds);
+    }
+
+    private function saveUploadedCompanyMedia(Request $request, Company $company): void
+    {
+        $dirty = false;
+
+        foreach (['logo', 'stamp', 'footer'] as $type) {
+            if (!$request->hasFile($type)) {
+                continue;
+            }
+
+            $file = $request->file($type);
+            $b64 = base64_encode(file_get_contents($file->getRealPath()));
+            $archive = Archive::create(['content' => $b64]);
+            $path = $file->store("companies/{$type}", 'public');
+            $url = '/storage/' . $path;
+
+            if ($type === 'logo') {
+                $company->logo_file = $b64;
+                $company->logo_name = $file->getClientOriginalName();
+                $company->archive_logo_id = $archive->id;
+                $company->logo_url = $url;
+            } elseif ($type === 'stamp') {
+                $company->stamp_file = $b64;
+                $company->stamp_name = $file->getClientOriginalName();
+                $company->archive_stamp_id = $archive->id;
+            } elseif ($type === 'footer') {
+                $company->footer_file = $b64;
+                $company->footer_name = $file->getClientOriginalName();
+                $company->archive_footer_id = $archive->id;
+                $company->footer = $url;
+            }
+            $dirty = true;
+        }
+
+        if ($dirty) {
+            $company->save();
+        }
+    }
+
+    private function resolveCompanyMediaUri(Company $company, string $type): ?string
+    {
+        $fileCol = "{$type}_file";
+        $archiveCol = "archive_{$type}_id";
+        $b64 = $company->{$fileCol} ?? null;
+
+        if (empty($b64) && !empty($company->{$archiveCol})) {
+            $archive = Archive::find($company->{$archiveCol});
+            if ($archive && !empty($archive->content)) {
+                $b64 = $archive->content;
+            }
+        }
+
+        if (!empty($b64)) {
+            if (str_starts_with($b64, 'data:')) {
+                return $b64;
+            }
+            $mime = str_starts_with($b64, 'iVBOR') ? 'image/png' : 'image/jpeg';
+            return "data:{$mime};base64,{$b64}";
+        }
+
+        if ($type === 'logo' && !empty($company->logo_url) && str_starts_with($company->logo_url, '/')) {
+            return asset(ltrim($company->logo_url, '/'));
+        }
+        if ($type === 'footer' && !empty($company->footer) && str_starts_with($company->footer, '/')) {
+            return asset(ltrim($company->footer, '/'));
+        }
+
+        return null;
     }
 }

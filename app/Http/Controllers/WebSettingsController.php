@@ -334,6 +334,7 @@ class WebSettingsController extends Controller
         $data = $request->validate([
             'description' => 'required|string|max:191',
         ]);
+        $data['active'] = 1;
         $data['version'] = 0;
 
         CreditDebitType::create($data);
@@ -374,7 +375,6 @@ class WebSettingsController extends Controller
             $search = $request->input('search');
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('abbreviation', 'like', "%{$search}%")
                   ->orWhere('description', 'like', "%{$search}%")
                   ->orWhere('symbol', 'like', "%{$search}%");
             });
@@ -404,18 +404,25 @@ class WebSettingsController extends Controller
 
     public function storeCurrency(Request $request)
     {
+        $code = trim((string) ($request->input('description') ?? $request->input('abbreviation') ?? $request->input('code') ?? ''));
+        $request->merge(['description' => $code]);
+
         $data = $request->validate([
             'name' => 'required|string|max:191',
-            'abbreviation' => 'required|string|max:20',
-            'symbol' => 'nullable|string|max:10',
-            'htmlEncodeSymbol' => 'nullable|string|max:50',
+            'description' => 'required|string|max:20',
+            'symbol' => 'required|string|max:20',
+            'encode_html_symbol' => 'nullable|string|max:50',
+        ], [
+            'description.required' => 'The Abbreviation / Code field is required.',
         ]);
 
-        $data['description'] = $data['abbreviation'];
-        $data['rate'] = 1.0;
-        $data['version'] = 0;
-
-        Currency::create($data);
+        Currency::create([
+            'name' => $data['name'],
+            'description' => $data['description'],
+            'symbol' => $data['symbol'],
+            'encode_html_symbol' => $data['encode_html_symbol'] ?? $request->input('htmlEncodeSymbol') ?? $data['symbol'],
+            'active' => 1,
+        ]);
 
         return redirect()->route('settings.currencies')->with('success', 'Currency data have been saved');
     }
@@ -424,16 +431,24 @@ class WebSettingsController extends Controller
     {
         $currency = Currency::findOrFail($id);
 
+        $code = trim((string) ($request->input('description') ?? $request->input('abbreviation') ?? $request->input('code') ?? ''));
+        $request->merge(['description' => $code]);
+
         $data = $request->validate([
             'name' => 'required|string|max:191',
-            'abbreviation' => 'required|string|max:20',
-            'symbol' => 'nullable|string|max:10',
-            'htmlEncodeSymbol' => 'nullable|string|max:50',
+            'description' => 'required|string|max:20',
+            'symbol' => 'required|string|max:20',
+            'encode_html_symbol' => 'nullable|string|max:50',
+        ], [
+            'description.required' => 'The Abbreviation / Code field is required.',
         ]);
 
-        $data['description'] = $data['abbreviation'];
-
-        $currency->update($data);
+        $currency->update([
+            'name' => $data['name'],
+            'description' => $data['description'],
+            'symbol' => $data['symbol'],
+            'encode_html_symbol' => $data['encode_html_symbol'] ?? $request->input('htmlEncodeSymbol') ?? $data['symbol'],
+        ]);
 
         return redirect()->route('settings.currencies')->with('success', 'Currency data have been saved');
     }
@@ -456,10 +471,7 @@ class WebSettingsController extends Controller
 
         if ($request->filled('search')) {
             $search = $request->input('search');
-            $query->where(function ($q) use ($search) {
-                $q->where('description', 'like', "%{$search}%")
-                  ->orWhere('name', 'like', "%{$search}%");
-            });
+            $query->where('description', 'like', "%{$search}%");
         }
 
         $perPage = (int) ($request->input('per_page') ?? $request->input('perPage') ?? $request->input('rowsPerPage') ?? $request->input('size') ?? 10);
@@ -492,9 +504,8 @@ class WebSettingsController extends Controller
         }
 
         Department::create([
-            'name' => $desc,
             'description' => $desc,
-            'version' => 0,
+            'active' => 1,
         ]);
 
         return redirect()->route('settings.departments')->with('success', 'Department data have been saved');
@@ -509,7 +520,6 @@ class WebSettingsController extends Controller
         }
 
         $department->update([
-            'name' => $desc,
             'description' => $desc,
         ]);
 
@@ -564,6 +574,7 @@ class WebSettingsController extends Controller
         $data = $request->validate([
             'description' => 'required|string|max:191',
         ]);
+        $data['active'] = 1;
         $data['version'] = 0;
 
         PackType::create($data);
@@ -631,6 +642,7 @@ class WebSettingsController extends Controller
         $data = $request->validate([
             'description' => 'required|string|max:191',
         ]);
+        $data['active'] = 1;
         $data['version'] = 0;
 
         PaymentType::create($data);
@@ -698,6 +710,7 @@ class WebSettingsController extends Controller
         $data = $request->validate([
             'description' => 'required|string|max:191',
         ]);
+        $data['active'] = 1;
         $data['version'] = 0;
 
         PaymentTermsType::create($data);
@@ -723,5 +736,52 @@ class WebSettingsController extends Controller
         $paymentTerm->delete();
 
         return redirect()->route('settings.paymentTerms')->with('success', 'Payment terms data have been removed');
+    }
+
+    public function bulkDestroy(Request $request, string $resource)
+    {
+        $ids = array_filter(array_map('intval', (array) $request->input('ids', [])));
+        $map = [
+            'countries' => [Country::class, 'settings.countries', 'Countries'],
+            'company-types' => [Type::class, 'settings.companyTypes', 'Company types'],
+            'credit-debit-types' => [CreditDebitType::class, 'settings.creditDebitTypes', 'Credit/Debit types'],
+            'currencies' => [Currency::class, 'settings.currencies', 'Currencies'],
+            'departments' => [Department::class, 'settings.departments', 'Departments'],
+            'pack-types' => [PackType::class, 'settings.packTypes', 'Pack types'],
+            'payment-types' => [PaymentType::class, 'settings.paymentTypes', 'Payment types'],
+            'payment-terms' => [PaymentTermsType::class, 'settings.paymentTerms', 'Payment terms'],
+        ];
+
+        if (!isset($map[$resource])) {
+            abort(404);
+        }
+
+        [$modelClass, $routeName, $label] = $map[$resource];
+        $deleted = 0;
+        $deactivated = 0;
+        foreach ($ids as $id) {
+            $item = $modelClass::find($id);
+            if (!$item) {
+                continue;
+            }
+            try {
+                $item->delete();
+                $deleted++;
+            } catch (\Illuminate\Database\QueryException $e) {
+                if (Schema::hasColumn($item->getTable(), 'active')) {
+                    $item->update(['active' => 0]);
+                    $deactivated++;
+                }
+            }
+        }
+
+        $msg = "Selected {$label} have been removed";
+        if ($deactivated > 0 && $deleted === 0) {
+            $msg = "{$label} in use were deactivated instead of deleted";
+        } elseif ($deactivated > 0) {
+            $msg = "{$deleted} removed; {$deactivated} in use were deactivated";
+        }
+
+        return redirect()->route($routeName)->with('success', $msg);
     }
 }

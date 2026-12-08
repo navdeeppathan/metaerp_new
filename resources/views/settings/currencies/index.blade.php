@@ -46,9 +46,12 @@
                                    @change="selectedItems = selectAll ? [{{ $currencies->pluck('id')->join(',') }}] : []"
                                    class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-0 cursor-pointer">
                         </th>
-                        <th scope="col" class="py-4 px-6 font-semibold text-slate-800 text-xs sm:text-sm">
-                            Name
-                        </th>
+                        @include('partials.bulk-actions-th', [
+                            'var' => 'selectedItems',
+                            'label' => 'Name',
+                            'action' => route('settings.bulk-destroy', 'currencies'),
+                            'allowed' => auth()->user()?->hasPermission('SYSTEM_SETTINGS', 'FULL') ?? false,
+                        ])
                         <th scope="col" class="py-4 px-6 font-semibold text-slate-800 text-xs sm:text-sm">
                             Abbreviation
                         </th>

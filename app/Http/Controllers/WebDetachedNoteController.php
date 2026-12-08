@@ -230,7 +230,7 @@ class WebDetachedNoteController extends Controller
             'generatedFile'
         ])->findOrFail($id);
 
-        if (request()->wantsJson() || request()->ajax()) {
+        if (request()->wantsJson() || request()->ajax() || !view()->exists('detached-notes.show')) {
             return response()->json($note);
         }
 
@@ -309,19 +309,35 @@ class WebDetachedNoteController extends Controller
 
     public function downloadDocument($id)
     {
-        $note = DetachedNote::with('generatedFile')->findOrFail($id);
+        $note = DetachedNote::with(['generatedFile', 'contract'])->findOrFail($id);
         if (!$note->generatedFile || empty($note->generatedFile->content)) {
             return back()->with('error', 'No generated document available for this note.');
         }
 
-        $raw = $note->generatedFile->content;
+        $file = $note->generatedFile;
+        $raw = $file->content;
         $decoded = base64_decode($raw, true);
         $content = ($decoded !== false) ? $decoded : $raw;
-        $filename = $note->generatedFile->name ?? ($note->kind . '_NOTE_' . $note->id . '.pdf');
 
-        return response($content)
-            ->header('Content-Type', 'application/pdf')
-            ->header('Content-Disposition', 'inline; filename="' . $filename . '"');
+        // Only send application/pdf when the stored bytes are actually a binary PDF
+        if (str_starts_with(ltrim($content), '%PDF')) {
+            $filename = $file->name ?? ($note->kind . '_NOTE_' . $note->id . '.pdf');
+            if (!str_ends_with(strtolower($filename), '.pdf')) {
+                $filename .= '.pdf';
+            }
+            return response($content)
+                ->header('Content-Type', 'application/pdf')
+                ->header('Content-Disposition', 'inline; filename="' . $filename . '"');
+        }
+
+        // GeneratedFile stores base64-encoded HTML — render in the document viewer
+        return view('contracts.documents.view', [
+            'document' => $file,
+            'html' => $file->html ?? $content,
+            'contract' => $note->contract,
+            'backUrl' => route('detached-notes.index'),
+            'invoiceDiff' => null,
+        ]);
     }
 
     private function getDefaultCreditDebitTypes()

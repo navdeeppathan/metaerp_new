@@ -53,7 +53,12 @@
                                 class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-0 cursor-pointer"
                             >
                         </th>
-                        <th class="py-4 px-6 font-semibold text-slate-800 text-xs sm:text-sm">Name</th>
+                        @include('partials.bulk-actions-th', [
+                            'var' => 'selected',
+                            'label' => 'Name',
+                            'action' => route('users.bulk-destroy'),
+                            'allowed' => auth()->user()?->hasPermission('USERS', 'FULL') ?? false,
+                        ])
                         <th class="py-4 px-6 font-semibold text-slate-800 text-xs sm:text-sm">Username</th>
                         <th class="py-4 px-6 font-semibold text-slate-800 text-xs sm:text-sm">Display Name</th>
                         <th class="py-4 px-6 font-semibold text-slate-800 text-xs sm:text-sm text-center w-28">Active</th>
@@ -79,8 +84,13 @@
                         <!-- Name with Avatar -->
                         <td class="py-5 px-6">
                             <div class="flex items-center gap-3">
-                                <div class="w-7 h-7 rounded-full bg-slate-200 text-slate-600 font-semibold text-xs flex items-center justify-center shrink-0">
-                                    {{ strtoupper(substr($user->name, 0, 1)) }}
+                                <div class="w-7 h-7 rounded-full bg-slate-200 text-slate-600 font-semibold text-xs flex items-center justify-center shrink-0 overflow-hidden">
+                                    @if(!empty($user->photo_url))
+                                        <img src="{{ $user->photo_url }}" alt="{{ $user->name }}" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                                        <span class="hidden w-full h-full items-center justify-center">{{ strtoupper(substr($user->name, 0, 1)) }}</span>
+                                    @else
+                                        <span>{{ strtoupper(substr($user->name, 0, 1)) }}</span>
+                                    @endif
                                 </div>
                                 <span class="font-normal text-slate-800">
                                     {{ $user->name }}

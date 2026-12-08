@@ -16,10 +16,6 @@
             </p>
         </div>
         <div class="flex items-center mt-4 sm:mt-0 space-x-3">
-            <button type="button" class="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-semibold rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors shadow-xs">
-                <span class="material-icons-outlined text-lg">settings</span>
-                <span>Settings</span>
-            </button>
             <button type="button" onclick="window.print()" class="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg bg-[#4f46e5] text-white hover:bg-[#4338ca] transition-colors shadow-xs">
                 <span class="material-icons-outlined text-lg">save</span>
                 <span>Export</span>

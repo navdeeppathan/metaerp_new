@@ -9,170 +9,41 @@
     $effectiveAddressId = $offer->effective_address_id;
     $effectiveContactRepresentativeId = $offer->effective_contact_representative_id;
     $effectiveCurrencyId = $offer->effective_currency_id;
-    $effectiveIncoterms = $offer->effective_incoterms ?? 'CFR';
+    $effectiveIncoterms = $offer->effective_incoterms ?? '';
     $effectivePaymentTypeId = $offer->effective_payment_type_id;
     $effectivePaymentTermsTypeId = $offer->effective_payment_terms_type_id;
-    $effectivePaymentTerms = $offer->effective_payment_terms ?? $offer->payment_description ?? '45 Days';
+    $effectivePaymentTerms = $offer->effective_payment_terms ?? '';
     $effectiveAgreeDate = $offer->effective_agree_date ? \Carbon\Carbon::parse($offer->effective_agree_date)->format('d/m/Y') : '';
     $initialProducts = $offer->effective_products_list->values()->all();
 
-    $currencyObj = $currencies->firstWhere('id', $effectiveCurrencyId) ?? $currencies->firstWhere('description', 'USD') ?? $currencies->first();
-    $currencyCode = $currencyObj ? ($currencyObj->description ?? 'USD') : 'USD';
+    $currencyObj = $effectiveCurrencyId ? $currencies->firstWhere('id', $effectiveCurrencyId) : null;
+    $currencyCode = $currencyObj ? ($currencyObj->description ?? 'USD') : '';
+    $offerDocCode = $offer->code ?? $offer->order_code ?? 'OFFER-' . str_pad((string) ($offer->id ?? 0), 5, '0', STR_PAD_LEFT);
 @endphp
 
 <div
     class="space-y-4 max-w-7xl mx-auto pb-16"
-    x-data="{
-        contactsData: {{ json_encode($contactsPayload) }},
-        selectedContactId: '{{ $effectiveContactId ?? '' }}',
-        selectedAddressId: '{{ $effectiveAddressId ?? '' }}',
-        selectedRepId: '{{ $effectiveContactRepresentativeId ?? '' }}',
-        currencyCode: '{{ $currencyCode }}',
-        
-        // Products table state
-        products: {{ json_encode($initialProducts) }},
-        showProductModal: false,
-        editingIndex: null,
-        productForm: {
-            id: null,
-            product_id: '',
-            item_name: '',
-            quantity: 1,
-            uom: 'MT',
-            unit_price: 0,
-            total: 0,
-            pricing_type: 'CUSTOM'
-        },
-
-        // Dropdown menus state
-        showOptionsMenu: false,
-        showDocActions: false,
-        showDuePopover: false,
-        showEditDocModal: false,
-        docTitle: 'OFFER_{{ $offer->code ?? $offer->orderCode ?? 'OFFER-00021' }}',
-        docContent: '<html><body><h2>Offer {{ $offer->code ?? $offer->orderCode ?? 'OFFER-00021' }}</h2><p>Subject: {{ addslashes($offer->subject ?? '') }}</p><p>Delivery: {{ addslashes($offer->delivery_plan ?? '') }}</p></body></html>',
-
-        get currentContact() {
-            return this.contactsData[this.selectedContactId] || null;
-        },
-
-        get currentAddresses() {
-            return this.currentContact ? (this.currentContact.addresses || []) : [];
-        },
-
-        get currentAddress() {
-            if (!this.selectedAddressId && this.currentAddresses.length > 0) {
-                return this.currentAddresses[0];
-            }
-            return this.currentAddresses.find(a => String(a.id) === String(this.selectedAddressId)) || null;
-        },
-
-        get currentRepresentatives() {
-            return this.currentContact ? (this.currentContact.representatives || []) : [];
-        },
-
-        get currentRepresentative() {
-            if (!this.selectedRepId && this.currentRepresentatives.length > 0) {
-                return this.currentRepresentatives[0];
-            }
-            return this.currentRepresentatives.find(r => String(r.id) === String(this.selectedRepId)) || null;
-        },
-
-        get totalQty() {
-            return this.products.reduce((acc, p) => acc + (parseFloat(p.quantity) || 0), 0);
-        },
-
-        get totalAmount() {
-            return this.products.reduce((acc, p) => acc + (parseFloat(p.total) || (parseFloat(p.quantity || 0) * parseFloat(p.unit_price || 0))), 0);
-        },
-
-        formatMoney(val) {
-            return parseFloat(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        },
-
-        onContactChange() {
-            if (this.currentAddresses.length > 0) {
-                this.selectedAddressId = this.currentAddresses[0].id;
-            } else {
-                this.selectedAddressId = '';
-            }
-
-            if (this.currentRepresentatives.length > 0) {
-                this.selectedRepId = this.currentRepresentatives[0].id;
-            } else {
-                this.selectedRepId = '';
-            }
-        },
-
-        openAddProduct() {
-            this.editingIndex = null;
-            this.productForm = {
-                id: Date.now(),
-                product_id: '',
-                item_name: '',
-                quantity: 1,
-                uom: 'MT',
-                unit_price: 0,
-                total: 0,
-                pricing_type: 'CUSTOM'
-            };
-            this.showProductModal = true;
-        },
-
-        openEditProduct(index) {
-            this.editingIndex = index;
-            const p = this.products[index];
-            this.productForm = {
-                id: p.id || Date.now(),
-                product_id: p.product_id || '',
-                item_name: p.item_name || '',
-                quantity: p.quantity || 1,
-                uom: p.uom || 'MT',
-                unit_price: p.unit_price || 0,
-                total: p.total || 0,
-                pricing_type: p.pricing_type || 'CUSTOM'
-            };
-            this.showProductModal = true;
-        },
-
-        saveProduct() {
-            if (!this.productForm.item_name && !this.productForm.product_id) {
-                alert('Please select or enter an Item name');
-                return;
-            }
-            this.productForm.total = (parseFloat(this.productForm.quantity) || 0) * (parseFloat(this.productForm.unit_price) || 0);
-            
-            if (this.editingIndex !== null) {
-                this.products[this.editingIndex] = Object.assign({}, this.productForm);
-            } else {
-                this.products.push(Object.assign({}, this.productForm));
-            }
-            this.showProductModal = false;
-        },
-
-        deleteProduct(index) {
-            window.confirmDelete(() => {
-                this.products.splice(index, 1);
-            });
-        }
-    }"
+    x-data="offerFormPage()"
     @click.away="showOptionsMenu = false; showDocActions = false; showDuePopover = false"
 >
-    <!-- Top Back Link & Action Bar Matching Screenshot 1 -->
+    <!-- Top Back Link & Action Bar Matching React OfferHeader -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
         <div>
             <a href="{{ route('offers.index') }}" class="inline-flex items-center gap-1.5 text-slate-700 hover:text-slate-900 text-sm font-semibold transition-colors mb-1">
                 <span class="material-icons-outlined text-base">arrow_back</span>
                 <span>Offers</span>
             </a>
-            <p class="text-xs text-slate-500 font-normal pl-5">Offer Detail</p>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-[#0e1726] tracking-tight">
+                {{ $offer->exists ? ($offer->subject ?: $offerDocCode) : 'New Offer' }}
+            </h1>
+            <p class="text-xs text-slate-500 font-normal mt-0.5">Offer Detail</p>
         </div>
 
         <!-- Top Actions: Remove & Save Pill Buttons -->
         <div class="flex items-center gap-3">
             @fullAccess('OFFER')
             @if($offer->exists)
-                <!-- Remove Button Matching Screenshot -->
+                <!-- Remove Button -->
                 <form id="delete-form" method="POST" action="{{ route('offers.destroy', $offer->id) }}" class="inline">
                     @csrf
                     @method('DELETE')
@@ -186,11 +57,14 @@
                 </form>
             @endif
 
-            <!-- Save Button Matching Screenshot -->
+            <!-- Save Button -->
             <button
                 type="submit"
                 form="offer-form"
-                class="inline-flex items-center px-6 py-2 bg-[#e2e8f0] text-slate-700 hover:bg-[#4f46e5] hover:text-white text-xs font-semibold rounded-full shadow-xs transition-colors cursor-pointer"
+                :class="canSave
+                    ? 'bg-[#4f46e5] hover:bg-[#4338ca] text-white cursor-pointer'
+                    : 'bg-[#e2e8f0] text-slate-400 hover:bg-[#4f46e5] hover:text-white cursor-pointer'"
+                class="inline-flex items-center px-6 py-2 text-xs font-semibold rounded-full shadow-xs transition-colors"
             >
                 Save
             </button>
@@ -240,11 +114,11 @@
             <!-- Hidden input for synchronized products JSON array -->
             <input type="hidden" name="products_json" :value="JSON.stringify(products)">
 
-            <!-- Subheader Row: Left Code + Right Offer Date & Vertical Action Strip (Image 1) -->
+            <!-- Subheader Row: Left Code + Right Offer Date & Vertical Action Strip -->
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
-                <div class="flex items-center gap-2 text-slate-800 text-sm font-semibold">
+                <div class="flex items-center gap-1.5 text-slate-800 text-sm font-semibold">
+                    <span>{{ $offer->exists ? $offerDocCode : 'New Offer' }}</span>
                     <span class="text-slate-400 font-bold">&gt;</span>
-                    <span>{{ $offer->exists ? ($offer->code ?? $offer->orderCode ?? 'OFFER-' . str_pad($offer->id, 5, '0', STR_PAD_LEFT)) : 'New Offer' }}</span>
                 </div>
 
                 <div class="flex items-center gap-3">
@@ -289,6 +163,7 @@
                         </label>
                         <input type="file" id="file-upload" class="hidden" multiple @change="alert('File attached successfully')">
 
+                        @if($offer->exists)
                         <!-- 3. Three dots Options menu -->
                         <button
                             type="button"
@@ -305,19 +180,23 @@
                             x-transition
                             class="absolute right-10 top-0 w-44 bg-white border border-slate-200 rounded-lg shadow-lg z-30 py-1 text-xs text-slate-700"
                         >
-                            <a href="#" @click.prevent="alert('Duplicate offer copied')" class="flex items-center gap-2 px-3 py-2 hover:bg-slate-50">
-                                <span class="material-icons-outlined text-sm">content_copy</span>
-                                <span>Duplicate Offer</span>
-                            </a>
-                            <a href="#" @click.prevent="alert('Offer cancelled')" class="flex items-center gap-2 px-3 py-2 hover:bg-slate-50 text-red-600">
-                                <span class="material-icons-outlined text-sm">cancel</span>
-                                <span>Cancel Offer</span>
-                            </a>
-                            <a href="#" @click.prevent="alert('Promoted to Contract')" class="flex items-center gap-2 px-3 py-2 hover:bg-slate-50 text-emerald-600">
-                                <span class="material-icons-outlined text-sm">check_circle</span>
-                                <span>Agree / Promote</span>
-                            </a>
+                            <form method="POST" action="{{ route('offers.status', $offer->id) }}">
+                                @csrf
+                                <input type="hidden" name="status" value="CANCELLED">
+                                <button type="submit" class="w-full flex items-center gap-2 px-3 py-2 hover:bg-slate-50 text-red-600 text-left cursor-pointer">
+                                    <span class="material-icons-outlined text-sm">cancel</span>
+                                    <span>Cancel Offer</span>
+                                </button>
+                            </form>
+                            <form method="POST" action="{{ route('offers.convert', $offer->id) }}">
+                                @csrf
+                                <button type="submit" class="w-full flex items-center gap-2 px-3 py-2 hover:bg-slate-50 text-emerald-600 text-left cursor-pointer">
+                                    <span class="material-icons-outlined text-sm">check_circle</span>
+                                    <span>Agree / Promote</span>
+                                </button>
+                            </form>
                         </div>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -327,11 +206,13 @@
                 <select
                     name="type"
                     id="type"
+                    x-model="offerType"
                     required
                     class="peer w-full px-3.5 py-3 rounded-md border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors appearance-none cursor-pointer"
                 >
-                    <option value="SELL" {{ old('type', $offer->type ?? 'SELL') === 'SELL' ? 'selected' : '' }}>Sales</option>
-                    <option value="BUY" {{ old('type', $offer->type ?? 'SELL') === 'BUY' ? 'selected' : '' }}>Purchase</option>
+                    <option value=""></option>
+                    <option value="SELL" {{ old('type', $offer->type) === 'SELL' ? 'selected' : '' }}>Sales</option>
+                    <option value="BUY" {{ old('type', $offer->type) === 'BUY' ? 'selected' : '' }}>Purchase</option>
                 </select>
                 <label
                     for="type"
@@ -348,8 +229,9 @@
                     type="text"
                     name="subject"
                     id="subject"
+                    x-model="offerSubject"
                     required
-                    value="{{ old('subject', $offer->subject ?? '125 MT ZINC SHG 99.995%') }}"
+                    value="{{ old('subject', $offer->subject ?? '') }}"
                     class="peer w-full px-3.5 py-3 rounded-md border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors"
                     placeholder="Subject"
                 />
@@ -369,7 +251,7 @@
                     rows="3"
                     class="peer w-full px-3.5 py-3 rounded-md border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors resize-y"
                     placeholder="Description"
-                >{{ old('description', $offer->description ?? 'ZINC SHG 99.995%') }}</textarea>
+                >{{ old('description', $offer->description ?? '') }}</textarea>
                 <label
                     for="description"
                     class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
@@ -386,7 +268,7 @@
                     rows="3"
                     class="peer w-full px-3.5 py-3 rounded-md border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors resize-y"
                     placeholder="Internal notes"
-                >{{ old('internal_notes', $offer->internal_notes ?? 'Internal notes') }}</textarea>
+                >{{ old('internal_notes', $offer->internal_notes ?? '') }}</textarea>
                 <label
                     for="internal_notes"
                     class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
@@ -395,13 +277,13 @@
                 </label>
             </div>
 
-            <!-- Field 5: Delivery Plan * (Image 2) -->
+            <!-- Field 5: Delivery Plan * -->
             <div class="relative">
                 <input
                     type="text"
                     name="delivery_plan"
                     id="delivery_plan"
-                    value="{{ old('delivery_plan', $offer->delivery_plan ?? 'Rades Port') }}"
+                    value="{{ old('delivery_plan', $offer->delivery_plan ?? '') }}"
                     class="peer w-full px-3.5 py-3 rounded-md border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors"
                     placeholder="Delivery Plan"
                 />
@@ -419,7 +301,7 @@
                     type="text"
                     name="quotational_period"
                     id="quotational_period"
-                    value="{{ old('quotational_period', $offer->quotational_period ?? 'Quotational Period') }}"
+                    value="{{ old('quotational_period', $offer->quotational_period ?? '') }}"
                     class="peer w-full px-3.5 py-3 rounded-md border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors"
                     placeholder="Quotational Period"
                 />
@@ -437,7 +319,7 @@
                     type="text"
                     name="weights"
                     id="weights"
-                    value="{{ old('weights', $offer->weights ?? '125MT') }}"
+                    value="{{ old('weights', $offer->weights ?? '') }}"
                     class="peer w-full px-3.5 py-3 rounded-md border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors"
                     placeholder="Weights"
                 />
@@ -455,7 +337,7 @@
                     type="text"
                     name="payment_description"
                     id="payment_description"
-                    value="{{ old('payment_description', $offer->payment_description ?? '45 DAYS') }}"
+                    value="{{ old('payment_description', $offer->payment_description ?? '') }}"
                     class="peer w-full px-3.5 py-3 rounded-md border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors"
                     placeholder="Payment description"
                 />
@@ -473,7 +355,7 @@
                     type="text"
                     name="terms"
                     id="terms"
-                    value="{{ old('terms', $offer->terms ?? 'CFR Rades Port') }}"
+                    value="{{ old('terms', $offer->terms ?? '') }}"
                     class="peer w-full px-3.5 py-3 rounded-md border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors"
                     placeholder="Terms"
                 />
@@ -485,13 +367,13 @@
                 </label>
             </div>
 
-            <!-- Field 10: Extra information (Image 3) -->
+            <!-- Field 10: Extra information -->
             <div class="relative">
                 <input
                     type="text"
                     name="extra_information"
                     id="extra_information"
-                    value="{{ old('extra_information', $offer->extra_information ?? 'Extra information') }}"
+                    value="{{ old('extra_information', $offer->extra_information ?? '') }}"
                     class="peer w-full px-3.5 py-3 rounded-md border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors"
                     placeholder="Extra information"
                 />
@@ -503,7 +385,8 @@
                 </label>
             </div>
 
-            <!-- Section: Documents (Image 3) -->
+            @if($offer->exists)
+            <!-- Section: Documents -->
             <div class="pt-4">
                 <div class="flex items-center gap-2 mb-3">
                     <span class="material-icons-outlined text-slate-700 text-lg">attach_file</span>
@@ -547,8 +430,9 @@
                     </div>
                 </div>
             </div>
+            @endif
 
-            <!-- Divider Line (Image 3) -->
+            <!-- Divider Line -->
             <div class="border-b border-slate-200 pt-6"></div>
 
             <!-- Deal Details Section: Meta Company & Agree/Disagree Date (Image 3 & 4) -->
@@ -627,7 +511,7 @@
                         </div>
 
                         <!-- Card under Contact Name: VAT Number -->
-                        <div class="mt-2.5 p-3 bg-slate-50/90 border border-slate-200/80 rounded-lg min-h-[58px] text-xs text-slate-700">
+                        <div x-show="currentContact" x-cloak class="mt-2.5 p-3 bg-slate-50/90 border border-slate-200/80 rounded-lg min-h-[58px] text-xs text-slate-700">
                             <div class="font-bold text-slate-800 mb-0.5">VAT Number</div>
                             <div x-text="currentContact ? (currentContact.vat || '-') : '-'"></div>
                         </div>
@@ -657,7 +541,7 @@
                         </div>
 
                         <!-- Card under Contact Address: Address lines -->
-                        <div class="mt-2.5 p-3 bg-slate-50/90 border border-slate-200/80 rounded-lg min-h-[58px] text-xs text-slate-700 space-y-0.5">
+                        <div x-show="currentAddress" x-cloak class="mt-2.5 p-3 bg-slate-50/90 border border-slate-200/80 rounded-lg min-h-[58px] text-xs text-slate-700 space-y-0.5">
                             <div class="font-bold text-slate-800" x-text="currentAddress ? (currentAddress.line1 || currentAddress.name || '-') : '-'"></div>
                             <div x-text="currentAddress ? (currentAddress.postal_code || '.') : '.'"></div>
                             <div x-text="currentAddress ? (currentAddress.city || '-') : '-'"></div>
@@ -688,7 +572,7 @@
                         </div>
 
                         <!-- Card under Contact Person: Representative lines -->
-                        <div class="mt-2.5 p-3 bg-slate-50/90 border border-slate-200/80 rounded-lg min-h-[58px] text-xs text-slate-700 space-y-0.5">
+                        <div x-show="currentRepresentative" x-cloak class="mt-2.5 p-3 bg-slate-50/90 border border-slate-200/80 rounded-lg min-h-[58px] text-xs text-slate-700 space-y-0.5">
                             <div class="font-bold text-slate-800" x-text="currentRepresentative ? currentRepresentative.name : '-'"></div>
                             <div x-text="currentRepresentative ? (currentRepresentative.email || '') : ''"></div>
                             <div x-text="currentRepresentative ? (currentRepresentative.phone || '') : ''"></div>
@@ -852,15 +736,13 @@
                                         </tr>
                                     </template>
                                     <tr x-show="products.length === 0">
-                                        <td colspan="7" class="py-8 text-center text-slate-400 text-xs">
-                                            No products added yet. Click "+ Add Product" below.
-                                        </td>
+                                        <td colspan="7" class="py-2"></td>
                                     </tr>
                                 </tbody>
                             </table>
                         </div>
 
-                        <!-- Table Footer Totals Matching Screenshot 4 & 5 -->
+                        <!-- Table Footer Totals -->
                         <div class="bg-slate-50/80 px-6 py-3 border-t border-slate-200/80 flex flex-wrap items-center justify-between text-xs sm:text-sm font-semibold text-slate-800">
                             <div class="flex items-center gap-2">
                                 <span class="font-bold">Total Qty:</span>
@@ -868,12 +750,12 @@
                             </div>
                             <div class="flex items-center gap-2">
                                 <span class="font-bold">Total:</span>
-                                <span x-text="currencyCode + ' ' + formatMoney(totalAmount)"></span>
+                                <span x-text="products.length > 0 ? ((currencyCode ? currencyCode + ' ' : '') + formatMoney(totalAmount)) : ''"></span>
                             </div>
                         </div>
                     </div>
 
-                    <!-- + Add Product Button (Screenshot 5) -->
+                    <!-- Add Product Button -->
                     <div class="mt-4">
                         <button
                             type="button"
@@ -885,7 +767,8 @@
                     </div>
                 </div>
 
-                <!-- Activities Timeline Section Matching Screenshot 5 -->
+                @if($offer->exists)
+                <!-- Activities Timeline Section -->
                 <div class="pt-6">
                     <div class="flex items-center gap-2 mb-4">
                         <span class="material-icons-outlined text-slate-700 text-lg">assignment</span>
@@ -945,6 +828,7 @@
                         @endif
                     </div>
                 </div>
+                @endif
             </div>
         </form>
     </div>
@@ -1112,3 +996,138 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+function offerFormPage() {
+    return {
+        contactsData: @json($contactsPayload),
+        offerType: @json(old('type', $offer->type ?? '')),
+        offerSubject: @json(old('subject', $offer->subject ?? '')),
+        selectedContactId: @json((string) ($effectiveContactId ?? '')),
+        selectedAddressId: @json((string) ($effectiveAddressId ?? '')),
+        selectedRepId: @json((string) ($effectiveContactRepresentativeId ?? '')),
+        currencyCode: @json($currencyCode),
+
+        products: @json($initialProducts),
+        showProductModal: false,
+        editingIndex: null,
+        productForm: {
+            id: null,
+            product_id: '',
+            item_name: '',
+            quantity: 1,
+            uom: 'MT',
+            unit_price: 0,
+            total: 0,
+            pricing_type: 'CUSTOM',
+        },
+
+        showOptionsMenu: false,
+        showDocActions: false,
+        showDuePopover: false,
+        showEditDocModal: false,
+        docTitle: @json('OFFER_' . $offerDocCode),
+        docContent: @json('<html><body><h2>Offer ' . $offerDocCode . '</h2><p>Subject: ' . ($offer->subject ?? '') . '</p><p>Delivery: ' . ($offer->delivery_plan ?? '') . '</p></body></html>'),
+
+        get canSave() {
+            return String(this.offerType || '').trim() !== '' && String(this.offerSubject || '').trim() !== '';
+        },
+
+        get currentContact() {
+            return this.contactsData[this.selectedContactId] || null;
+        },
+
+        get currentAddresses() {
+            return this.currentContact ? (this.currentContact.addresses || []) : [];
+        },
+
+        get currentAddress() {
+            if (!this.selectedAddressId && this.currentAddresses.length > 0) {
+                return this.currentAddresses[0];
+            }
+            return this.currentAddresses.find(a => String(a.id) === String(this.selectedAddressId)) || null;
+        },
+
+        get currentRepresentatives() {
+            return this.currentContact ? (this.currentContact.representatives || []) : [];
+        },
+
+        get currentRepresentative() {
+            if (!this.selectedRepId && this.currentRepresentatives.length > 0) {
+                return this.currentRepresentatives[0];
+            }
+            return this.currentRepresentatives.find(r => String(r.id) === String(this.selectedRepId)) || null;
+        },
+
+        get totalQty() {
+            return this.products.reduce((acc, p) => acc + (parseFloat(p.quantity) || 0), 0);
+        },
+
+        get totalAmount() {
+            return this.products.reduce((acc, p) => acc + (parseFloat(p.total) || (parseFloat(p.quantity || 0) * parseFloat(p.unit_price || 0))), 0);
+        },
+
+        formatMoney(val) {
+            return parseFloat(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        },
+
+        onContactChange() {
+            this.selectedAddressId = this.currentAddresses.length > 0 ? this.currentAddresses[0].id : '';
+            this.selectedRepId = this.currentRepresentatives.length > 0 ? this.currentRepresentatives[0].id : '';
+        },
+
+        openAddProduct() {
+            this.editingIndex = null;
+            this.productForm = {
+                id: Date.now(),
+                product_id: '',
+                item_name: '',
+                quantity: 1,
+                uom: 'MT',
+                unit_price: 0,
+                total: 0,
+                pricing_type: 'CUSTOM',
+            };
+            this.showProductModal = true;
+        },
+
+        openEditProduct(index) {
+            this.editingIndex = index;
+            const p = this.products[index];
+            this.productForm = {
+                id: p.id || Date.now(),
+                product_id: p.product_id || '',
+                item_name: p.item_name || '',
+                quantity: p.quantity || 1,
+                uom: p.uom || 'MT',
+                unit_price: p.unit_price || 0,
+                total: p.total || 0,
+                pricing_type: p.pricing_type || 'CUSTOM',
+            };
+            this.showProductModal = true;
+        },
+
+        saveProduct() {
+            if (!this.productForm.item_name && !this.productForm.product_id) {
+                alert('Please select or enter an Item name');
+                return;
+            }
+            this.productForm.total = (parseFloat(this.productForm.quantity) || 0) * (parseFloat(this.productForm.unit_price) || 0);
+            if (this.editingIndex !== null) {
+                this.products[this.editingIndex] = Object.assign({}, this.productForm);
+            } else {
+                this.products.push(Object.assign({}, this.productForm));
+            }
+            this.showProductModal = false;
+        },
+
+        deleteProduct(index) {
+            window.confirmDelete(() => {
+                this.products.splice(index, 1);
+            });
+        },
+    };
+}
+</script>
+@endpush
