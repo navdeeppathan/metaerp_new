@@ -3,7 +3,7 @@
 @section('title', ($type ? $type->description : 'New CompanyType') . ' - Company Type Detail')
 
 @section('content')
-<div class="space-y-6" x-data="{ isModified: false }" @input="isModified = true" @change="isModified = true">
+<div class="space-y-6" x-data="companyTypeFormPage()">
     <!-- Top Header: Back Link, Title, Subtitle, Remove & Save Buttons -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
         <div>
@@ -35,8 +35,7 @@
             <!-- Save Button -->
             <button type="submit" 
                     form="companyTypeForm" 
-                    :disabled="!isModified"
-                    :class="isModified ? 'bg-[#4f46e5] hover:bg-[#4338ca] text-white shadow-xs cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed'"
+                    :class="isFormValid ? 'bg-[#4f46e5] hover:bg-[#4338ca] text-white shadow-xs cursor-pointer' : 'bg-[#4f46e5]/60 hover:bg-[#4f46e5] text-white cursor-pointer'"
                     class="px-6 py-2 rounded-full text-xs font-semibold transition select-none">
                 Save
             </button>
@@ -57,11 +56,23 @@
             </div>
         </div>
 
+        @if(isset($errors) && $errors->any())
+            <div class="mx-6 mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium">
+                <ul class="list-disc pl-4 space-y-1">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
         <!-- Form Content -->
         <div class="p-6 sm:p-8 max-w-4xl">
             <form id="companyTypeForm" 
                   method="POST" 
                   action="{{ $type ? route('settings.companyTypes.update', $type->id) : route('settings.companyTypes.store') }}" 
+                  novalidate
+                  @submit="handleSubmit($event)"
                   class="space-y-6">
                 @csrf
                 @if($type)
@@ -69,18 +80,71 @@
                 @endif
 
                 <!-- Field: Name * -->
-                <div class="relative border border-slate-300 rounded-md px-3.5 pt-3 pb-2.5 bg-white shadow-2xs focus-within:border-indigo-600 transition">
-                    <label class="absolute -top-2 left-3 bg-white px-1 text-[11px] text-slate-500 font-medium leading-none select-none">
-                        Name *
-                    </label>
-                    <input type="text" 
-                           name="name" 
-                           value="{{ old('name', $type->description ?? '') }}" 
-                           required 
-                           class="w-full text-sm text-slate-800 bg-transparent border-0 p-0 focus:ring-0 outline-none">
+                <div>
+                    <div :class="errors.name ? 'border-red-500 focus-within:border-red-500' : 'border-slate-300 focus-within:border-indigo-600'"
+                         class="relative border rounded-md px-3.5 pt-3 pb-2.5 bg-white shadow-2xs transition">
+                        <label :class="errors.name ? 'text-red-500' : 'text-slate-500'"
+                               class="absolute -top-2 left-3 bg-white px-1 text-[11px] font-medium leading-none select-none">
+                            Name *
+                        </label>
+                        <input type="text" 
+                               name="name" 
+                               id="name"
+                               x-model="name"
+                               @input="handleNameInput($event)"
+                               @blur="touch('name')"
+                               class="w-full text-sm text-slate-800 bg-transparent border-0 p-0 focus:ring-0 outline-none">
+                    </div>
+                    <p x-show="errors.name" x-text="errors.name" x-cloak class="text-xs text-red-500 mt-1"></p>
                 </div>
             </form>
         </div>
     </div>
 </div>
+
+@push('scripts')
+<script>
+function companyTypeFormPage() {
+    return {
+        name: @json(old('name', $type->description ?? '')),
+        touched: {},
+        errors: {},
+        handleNameInput(event) {
+            const cleaned = (event.target.value || '').replace(/[0-9]/g, '');
+            if (cleaned !== event.target.value) event.target.value = cleaned;
+            this.name = cleaned;
+            this.touch('name');
+        },
+        touch(field) {
+            this.touched[field] = true;
+            this.validateField(field);
+        },
+        validateField(field) {
+            if (field === 'name') {
+                const v = (this.name || '').trim();
+                if (!v) this.errors.name = 'You must enter a company type name';
+                else if (/[0-9]/.test(v) || !/^[A-Za-z\s\-_&().\/]+$/.test(v)) this.errors.name = 'The company type name must contain only letters (no numbers)';
+                else if (v.length < 2) this.errors.name = 'The company type name must be at least 2 characters';
+                else delete this.errors.name;
+            }
+        },
+        get isFormValid() {
+            const v = (this.name || '').trim();
+            return v.length >= 2 && /^[A-Za-z\s\-_&().\/]+$/.test(v);
+        },
+        handleSubmit(event) {
+            this.touch('name');
+            if (Object.keys(this.errors).length > 0) {
+                event.preventDefault();
+                const el = document.getElementById('name');
+                if (el) el.focus();
+                if (window.showToast && this.errors.name) {
+                    window.showToast(this.errors.name, 'error');
+                }
+            }
+        },
+    };
+}
+</script>
+@endpush
 @endsection

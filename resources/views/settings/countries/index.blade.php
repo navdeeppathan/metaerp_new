@@ -16,6 +16,12 @@
                 @if(request()->filled('per_page'))
                     <input type="hidden" name="per_page" value="{{ request('per_page') }}">
                 @endif
+                @if(request()->filled('sort'))
+                    <input type="hidden" name="sort" value="{{ request('sort') }}">
+                @endif
+                @if(request()->filled('dir'))
+                    <input type="hidden" name="dir" value="{{ request('dir') }}">
+                @endif
                 <span class="material-icons-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-lg pointer-events-none">search</span>
                 <input type="text" 
                        name="search" 
@@ -53,13 +59,33 @@
                             'label' => 'Name',
                             'action' => route('settings.bulk-destroy', 'countries'),
                             'allowed' => auth()->user()?->hasPermission('SYSTEM_SETTINGS', 'FULL') ?? false,
+                            'sortField' => 'name',
+                            'currentSort' => $sort ?? 'name',
+                            'currentDir' => $dir ?? 'asc',
                         ])
-                        <th scope="col" class="py-4 px-6 font-semibold text-slate-800 text-xs sm:text-sm">
-                            Abbreviation
-                        </th>
-                        <th scope="col" class="py-4 px-6 font-semibold text-slate-800 text-xs sm:text-sm">
-                            Region
-                        </th>
+                        @php
+                            $countrySortCols = [
+                                ['field' => 'alpha2', 'label' => 'Abbreviation'],
+                                ['field' => 'region', 'label' => 'Region'],
+                            ];
+                            $activeSort = $sort ?? 'name';
+                            $activeDir = $dir ?? 'asc';
+                        @endphp
+                        @foreach($countrySortCols as $col)
+                            @php
+                                $isColSorted = $activeSort === $col['field'];
+                                $nextColDir = ($isColSorted && $activeDir === 'asc') ? 'desc' : 'asc';
+                                $colHref = request()->fullUrlWithQuery(['sort' => $col['field'], 'dir' => $nextColDir, 'page' => 1]);
+                            @endphp
+                            <th scope="col" class="py-4 px-6 font-semibold text-slate-800 text-xs sm:text-sm">
+                                <a href="{{ $colHref }}" class="inline-flex items-center gap-1 group hover:text-indigo-600 transition-colors">
+                                    <span>{{ $col['label'] }}</span>
+                                    <span class="material-icons text-sm leading-none {{ $isColSorted ? 'text-indigo-600' : 'text-slate-400 opacity-0 group-hover:opacity-100' }} transition-opacity">
+                                        {{ ($isColSorted && $activeDir === 'desc') ? 'arrow_downward' : 'arrow_upward' }}
+                                    </span>
+                                </a>
+                            </th>
+                        @endforeach
                     </tr>
                 </thead>
                 <tbody class="text-xs sm:text-sm">

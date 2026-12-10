@@ -3,7 +3,7 @@
 @section('title', ($paymentType ? $paymentType->description : 'New PaymentType') . ' - Payment Type Detail')
 
 @section('content')
-<div class="space-y-6" x-data="{ isModified: false }" @input="isModified = true" @change="isModified = true">
+<div class="space-y-6" x-data="paymentTypeFormPage()">
     <!-- Top Header: Back Link, Title, Subtitle, Remove & Save Buttons -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
         <div>
@@ -35,8 +35,7 @@
             <!-- Save Button -->
             <button type="submit" 
                     form="paymentTypeForm" 
-                    :disabled="!isModified"
-                    :class="isModified ? 'bg-[#4f46e5] hover:bg-[#4338ca] text-white shadow-xs cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed'"
+                    :class="isFormValid ? 'bg-[#4f46e5] hover:bg-[#4338ca] text-white shadow-xs cursor-pointer' : 'bg-[#4f46e5]/60 hover:bg-[#4f46e5] text-white cursor-pointer'"
                     class="px-6 py-2 rounded-full text-xs font-semibold transition select-none">
                 Save
             </button>
@@ -57,11 +56,23 @@
             </div>
         </div>
 
+        @if(isset($errors) && $errors->any())
+            <div class="mx-6 mt-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium">
+                <ul class="list-disc pl-4 space-y-1">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
         <!-- Form Content -->
         <div class="p-6 sm:p-8 max-w-4xl">
             <form id="paymentTypeForm" 
                   method="POST" 
                   action="{{ $paymentType ? route('settings.paymentTypes.update', $paymentType->id) : route('settings.paymentTypes.store') }}" 
+                  novalidate
+                  @submit="handleSubmit($event)"
                   class="space-y-6">
                 @csrf
                 @if($paymentType)
@@ -69,18 +80,71 @@
                 @endif
 
                 <!-- Field: Description * -->
-                <div class="relative border border-slate-300 rounded-md px-3.5 pt-3 pb-2.5 bg-white shadow-2xs focus-within:border-indigo-600 transition">
-                    <label class="absolute -top-2 left-3 bg-white px-1 text-[11px] text-slate-500 font-medium leading-none select-none">
-                        Description *
-                    </label>
-                    <input type="text" 
-                           name="description" 
-                           value="{{ old('description', $paymentType->description ?? '') }}" 
-                           required 
-                           class="w-full text-sm text-slate-800 bg-transparent border-0 p-0 focus:ring-0 outline-none">
+                <div>
+                    <div :class="errors.description ? 'border-red-500 focus-within:border-red-500' : 'border-slate-300 focus-within:border-indigo-600'"
+                         class="relative border rounded-md px-3.5 pt-3 pb-2.5 bg-white shadow-2xs transition">
+                        <label :class="errors.description ? 'text-red-500' : 'text-slate-500'"
+                               class="absolute -top-2 left-3 bg-white px-1 text-[11px] font-medium leading-none select-none">
+                            Description *
+                        </label>
+                        <input type="text" 
+                               name="description" 
+                               id="description"
+                               x-model="description"
+                               @input="handleDescInput($event)"
+                               @blur="touch('description')"
+                               class="w-full text-sm text-slate-800 bg-transparent border-0 p-0 focus:ring-0 outline-none">
+                    </div>
+                    <p x-show="errors.description" x-text="errors.description" x-cloak class="text-xs text-red-500 mt-1"></p>
                 </div>
             </form>
         </div>
     </div>
 </div>
+
+@push('scripts')
+<script>
+function paymentTypeFormPage() {
+    return {
+        description: @json(old('description', $paymentType->description ?? '')),
+        touched: {},
+        errors: {},
+        handleDescInput(event) {
+            const cleaned = (event.target.value || '').replace(/[^A-Za-z\s]/g, '');
+            if (cleaned !== event.target.value) event.target.value = cleaned;
+            this.description = cleaned;
+            this.touch('description');
+        },
+        touch(field) {
+            this.touched[field] = true;
+            this.validateField(field);
+        },
+        validateField(field) {
+            if (field === 'description') {
+                const v = (this.description || '').trim();
+                if (!v) this.errors.description = 'You must enter a description';
+                else if (!/^[A-Za-z\s]+$/.test(v)) this.errors.description = 'The description must contain only letters (no numbers or special characters)';
+                else if (v.length < 2) this.errors.description = 'The payment type description must be at least 2 characters';
+                else delete this.errors.description;
+            }
+        },
+        get isFormValid() {
+            const v = (this.description || '').trim();
+            return v.length >= 2 && /^[A-Za-z\s]+$/.test(v);
+        },
+        handleSubmit(event) {
+            this.touch('description');
+            if (Object.keys(this.errors).length > 0) {
+                event.preventDefault();
+                const el = document.getElementById('description');
+                if (el) el.focus();
+                if (window.showToast && this.errors.description) {
+                    window.showToast(this.errors.description, 'error');
+                }
+            }
+        },
+    };
+}
+</script>
+@endpush
 @endsection

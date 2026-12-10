@@ -25,8 +25,8 @@ class WebSettingsController extends Controller
     {
         $query = Country::query();
 
-        if ($request->filled('search')) {
-            $search = $request->input('search');
+        $search = $request->input('search') ?? $request->input('q');
+        if (!empty($search)) {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                   ->orWhere('alpha2', 'like', "%{$search}%")
@@ -40,9 +40,20 @@ class WebSettingsController extends Controller
             $perPage = 10;
         }
 
-        $countries = $query->orderBy('name', 'asc')->paginate($perPage)->withQueryString();
+        $allowedSorts = [
+            'name' => 'name',
+            'alpha2' => 'alpha2',
+            'region' => 'region',
+        ];
+        $sort = $request->input('sort', 'name');
+        if (!array_key_exists($sort, $allowedSorts)) {
+            $sort = 'name';
+        }
+        $dir = strtolower((string) $request->input('dir', 'asc')) === 'desc' ? 'desc' : 'asc';
 
-        return view('settings.countries.index', compact('countries'));
+        $countries = $query->orderBy($allowedSorts[$sort], $dir)->paginate($perPage)->withQueryString();
+
+        return view('settings.countries.index', compact('countries', 'sort', 'dir'));
     }
 
     public function createCountry()
@@ -60,11 +71,24 @@ class WebSettingsController extends Controller
     public function storeCountry(Request $request)
     {
         $data = $request->validate([
-            'name' => 'required|string|max:191',
-            'alpha2' => 'nullable|string|max:10',
-            'alpha3' => 'nullable|string|max:10',
-            'region' => 'required|string|max:191',
-            'vat' => 'required|numeric',
+            'name' => ['required', 'string', 'min:2', 'max:191', 'regex:/^[A-Za-z\s\-\'.()]+$/'],
+            'alpha2' => ['nullable', 'string', 'size:2', 'regex:/^[A-Za-z]{2}$/'],
+            'alpha3' => ['nullable', 'string', 'size:3', 'regex:/^[A-Za-z]{3}$/'],
+            'region' => ['required', 'string', 'min:3', 'max:191', 'regex:/^[A-Za-z\s\-]+$/'],
+            'vat' => 'required|numeric|min:0',
+        ], [
+            'name.required' => 'You must enter a country name',
+            'name.min' => 'The country name must be at least 2 characters',
+            'name.regex' => 'The country name must contain only letters (no numbers)',
+            'alpha2.size' => 'Abbreviation 2 must be 2 characters',
+            'alpha2.regex' => 'Abbreviation 2 must contain only letters (no numbers)',
+            'alpha3.size' => 'Abbreviation 3 must be 3 characters',
+            'alpha3.regex' => 'Abbreviation 3 must contain only letters (no numbers)',
+            'region.required' => 'You must enter a region',
+            'region.min' => 'The region must be at least 3 characters',
+            'region.regex' => 'The region must contain only letters (no numbers)',
+            'vat.required' => 'You must enter a VAT',
+            'vat.numeric' => 'VAT must be a valid number',
         ]);
 
         $data['active'] = 1;
@@ -80,11 +104,24 @@ class WebSettingsController extends Controller
         $country = Country::findOrFail($id);
 
         $data = $request->validate([
-            'name' => 'required|string|max:191',
-            'alpha2' => 'nullable|string|max:10',
-            'alpha3' => 'nullable|string|max:10',
-            'region' => 'required|string|max:191',
-            'vat' => 'required|numeric',
+            'name' => ['required', 'string', 'min:2', 'max:191', 'regex:/^[A-Za-z\s\-\'.()]+$/'],
+            'alpha2' => ['nullable', 'string', 'size:2', 'regex:/^[A-Za-z]{2}$/'],
+            'alpha3' => ['nullable', 'string', 'size:3', 'regex:/^[A-Za-z]{3}$/'],
+            'region' => ['required', 'string', 'min:3', 'max:191', 'regex:/^[A-Za-z\s\-]+$/'],
+            'vat' => 'required|numeric|min:0',
+        ], [
+            'name.required' => 'You must enter a country name',
+            'name.min' => 'The country name must be at least 2 characters',
+            'name.regex' => 'The country name must contain only letters (no numbers)',
+            'alpha2.size' => 'Abbreviation 2 must be 2 characters',
+            'alpha2.regex' => 'Abbreviation 2 must contain only letters (no numbers)',
+            'alpha3.size' => 'Abbreviation 3 must be 3 characters',
+            'alpha3.regex' => 'Abbreviation 3 must contain only letters (no numbers)',
+            'region.required' => 'You must enter a region',
+            'region.min' => 'The region must be at least 3 characters',
+            'region.regex' => 'The region must contain only letters (no numbers)',
+            'vat.required' => 'You must enter a VAT',
+            'vat.numeric' => 'VAT must be a valid number',
         ]);
 
         $country->update($data);
@@ -144,13 +181,24 @@ class WebSettingsController extends Controller
             $perPage = 10;
         }
 
+        $search = $request->input('search') ?? $request->input('q');
+        $sortCol = Schema::hasColumn('types', 'description') ? 'description' : 'name';
+        $allowedSorts = [
+            'id' => 'id',
+            'description' => $sortCol,
+        ];
+        $sort = $request->input('sort', 'id');
+        if (!array_key_exists($sort, $allowedSorts)) {
+            $sort = 'id';
+        }
+        $dir = strtolower((string) $request->input('dir', 'asc')) === 'desc' ? 'desc' : 'asc';
+
         $companyTypes = null;
         try {
             if (Schema::hasTable('types')) {
                 $query = Type::query();
 
-                if ($request->filled('search')) {
-                    $search = $request->input('search');
+                if (!empty($search)) {
                     $query->where(function ($q) use ($search) {
                         if (Schema::hasColumn('types', 'description')) {
                             $q->where('description', 'like', "%{$search}%");
@@ -161,7 +209,7 @@ class WebSettingsController extends Controller
                     });
                 }
 
-                $companyTypes = $query->orderBy('id', 'asc')->paginate($perPage)->withQueryString();
+                $companyTypes = $query->orderBy($allowedSorts[$sort], $dir)->paginate($perPage)->withQueryString();
             }
         } catch (\Throwable $e) {
             $companyTypes = null;
@@ -183,12 +231,16 @@ class WebSettingsController extends Controller
                 new Type(['id' => 11, 'name' => 'Custom Broker', 'description' => 'Custom Broker', 'active' => true, 'version' => 0]),
             ]);
 
-            if ($request->filled('search')) {
-                $search = strtolower($request->input('search'));
-                $defaultTypes = $defaultTypes->filter(function ($t) use ($search) {
-                    return str_contains(strtolower($t->description ?? $t->name ?? ''), $search);
+            if (!empty($search)) {
+                $searchLower = strtolower($search);
+                $defaultTypes = $defaultTypes->filter(function ($t) use ($searchLower) {
+                    return str_contains(strtolower($t->description ?? $t->name ?? ''), $searchLower);
                 });
             }
+
+            $defaultTypes = $dir === 'desc'
+                ? $defaultTypes->sortByDesc($sort === 'description' ? 'description' : 'id')
+                : $defaultTypes->sortBy($sort === 'description' ? 'description' : 'id');
 
             $page = (int) $request->input('page', 1);
             $companyTypes = new LengthAwarePaginator(
@@ -200,7 +252,7 @@ class WebSettingsController extends Controller
             );
         }
 
-        return view('settings.company-types.index', compact('companyTypes'));
+        return view('settings.company-types.index', compact('companyTypes', 'sort', 'dir'));
     }
 
     public function createCompanyType()
@@ -231,10 +283,18 @@ class WebSettingsController extends Controller
 
     public function storeCompanyType(Request $request)
     {
-        $name = $request->input('name') ?? $request->input('description');
-        if (empty($name)) {
-            return back()->withErrors(['name' => 'The Name field is required.']);
+        if (!$request->filled('name') && $request->filled('description')) {
+            $request->merge(['name' => $request->input('description')]);
         }
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:191', 'regex:/^[A-Za-z\s\-_&().\/]+$/'],
+        ], [
+            'name.required' => 'You must enter a company type name',
+            'name.min' => 'The company type name must be at least 2 characters',
+            'name.regex' => 'The company type name must contain only letters (no numbers)',
+        ]);
+        $name = $validated['name'];
 
         $this->ensureTypesTable();
 
@@ -258,10 +318,18 @@ class WebSettingsController extends Controller
 
     public function updateCompanyType(Request $request, $id)
     {
-        $name = $request->input('name') ?? $request->input('description');
-        if (empty($name)) {
-            return back()->withErrors(['name' => 'The Name field is required.']);
+        if (!$request->filled('name') && $request->filled('description')) {
+            $request->merge(['name' => $request->input('description')]);
         }
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:191', 'regex:/^[A-Za-z\s\-_&().\/]+$/'],
+        ], [
+            'name.required' => 'You must enter a company type name',
+            'name.min' => 'The company type name must be at least 2 characters',
+            'name.regex' => 'The company type name must contain only letters (no numbers)',
+        ]);
+        $name = $validated['name'];
 
         $this->ensureTypesTable();
 
@@ -302,8 +370,8 @@ class WebSettingsController extends Controller
     {
         $query = CreditDebitType::query();
 
-        if ($request->filled('search')) {
-            $search = $request->input('search');
+        $search = $request->input('search') ?? $request->input('q');
+        if (!empty($search)) {
             $query->where('description', 'like', "%{$search}%");
         }
 
@@ -312,9 +380,19 @@ class WebSettingsController extends Controller
             $perPage = 10;
         }
 
-        $items = $query->orderBy('id', 'asc')->paginate($perPage)->withQueryString();
+        $allowedSorts = [
+            'id' => 'id',
+            'description' => 'description',
+        ];
+        $sort = $request->input('sort', 'id');
+        if (!array_key_exists($sort, $allowedSorts)) {
+            $sort = 'id';
+        }
+        $dir = strtolower((string) $request->input('dir', 'asc')) === 'desc' ? 'desc' : 'asc';
 
-        return view('settings.credit-debit-types.index', compact('items'));
+        $items = $query->orderBy($allowedSorts[$sort], $dir)->paginate($perPage)->withQueryString();
+
+        return view('settings.credit-debit-types.index', compact('items', 'sort', 'dir'));
     }
 
     public function createCreditDebitType()
@@ -332,7 +410,11 @@ class WebSettingsController extends Controller
     public function storeCreditDebitType(Request $request)
     {
         $data = $request->validate([
-            'description' => 'required|string|max:191',
+            'description' => ['required', 'string', 'min:2', 'max:191', 'regex:/^[A-Za-z\s\-_&().\/]+$/'],
+        ], [
+            'description.required' => 'You must enter a description',
+            'description.min' => 'The payment type description must be at least 2 characters',
+            'description.regex' => 'The description must contain only letters (no numbers)',
         ]);
         $data['active'] = 1;
         $data['version'] = 0;
@@ -347,7 +429,11 @@ class WebSettingsController extends Controller
         $type = CreditDebitType::findOrFail($id);
 
         $data = $request->validate([
-            'description' => 'required|string|max:191',
+            'description' => ['required', 'string', 'min:2', 'max:191', 'regex:/^[A-Za-z\s\-_&().\/]+$/'],
+        ], [
+            'description.required' => 'You must enter a description',
+            'description.min' => 'The payment type description must be at least 2 characters',
+            'description.regex' => 'The description must contain only letters (no numbers)',
         ]);
 
         $type->update($data);
@@ -371,8 +457,8 @@ class WebSettingsController extends Controller
     {
         $query = Currency::query();
 
-        if ($request->filled('search')) {
-            $search = $request->input('search');
+        $search = $request->input('search') ?? $request->input('q');
+        if (!empty($search)) {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                   ->orWhere('description', 'like', "%{$search}%")
@@ -385,9 +471,21 @@ class WebSettingsController extends Controller
             $perPage = 10;
         }
 
-        $currencies = $query->orderBy('id', 'asc')->paginate($perPage)->withQueryString();
+        $allowedSorts = [
+            'id' => 'id',
+            'name' => 'name',
+            'description' => 'description',
+            'symbol' => 'symbol',
+        ];
+        $sort = $request->input('sort', 'id');
+        if (!array_key_exists($sort, $allowedSorts)) {
+            $sort = 'id';
+        }
+        $dir = strtolower((string) $request->input('dir', 'asc')) === 'desc' ? 'desc' : 'asc';
 
-        return view('settings.currencies.index', ['items' => $currencies, 'currencies' => $currencies]);
+        $currencies = $query->orderBy($allowedSorts[$sort], $dir)->paginate($perPage)->withQueryString();
+
+        return view('settings.currencies.index', ['items' => $currencies, 'currencies' => $currencies, 'sort' => $sort, 'dir' => $dir]);
     }
 
     public function createCurrency()
@@ -408,12 +506,20 @@ class WebSettingsController extends Controller
         $request->merge(['description' => $code]);
 
         $data = $request->validate([
-            'name' => 'required|string|max:191',
-            'description' => 'required|string|max:20',
-            'symbol' => 'required|string|max:20',
-            'encode_html_symbol' => 'nullable|string|max:50',
+            'name' => ['required', 'string', 'min:2', 'max:191', 'regex:/^[A-Za-z\s\-\'.()]+$/'],
+            'description' => ['required', 'string', 'min:2', 'max:20', 'regex:/^[A-Za-z]+$/'],
+            'symbol' => ['required', 'string', 'max:20', 'regex:/^[^0-9]+$/'],
+            'encode_html_symbol' => 'required|string|max:50',
         ], [
-            'description.required' => 'The Abbreviation / Code field is required.',
+            'name.required' => 'You must enter a currency name',
+            'name.min' => 'The currency name must be at least 2 characters',
+            'name.regex' => 'The currency name must contain only letters (no numbers)',
+            'description.required' => 'You must enter a currency description',
+            'description.min' => 'The currency description must be at least 2 characters',
+            'description.regex' => 'The currency description must contain only letters (no numbers)',
+            'symbol.required' => 'You must enter a currency symbol',
+            'symbol.regex' => 'The currency symbol must not contain numbers',
+            'encode_html_symbol.required' => 'You must enter an HTML encode symbol',
         ]);
 
         Currency::create([
@@ -435,12 +541,20 @@ class WebSettingsController extends Controller
         $request->merge(['description' => $code]);
 
         $data = $request->validate([
-            'name' => 'required|string|max:191',
-            'description' => 'required|string|max:20',
-            'symbol' => 'required|string|max:20',
-            'encode_html_symbol' => 'nullable|string|max:50',
+            'name' => ['required', 'string', 'min:2', 'max:191', 'regex:/^[A-Za-z\s\-\'.()]+$/'],
+            'description' => ['required', 'string', 'min:2', 'max:20', 'regex:/^[A-Za-z]+$/'],
+            'symbol' => ['required', 'string', 'max:20', 'regex:/^[^0-9]+$/'],
+            'encode_html_symbol' => 'required|string|max:50',
         ], [
-            'description.required' => 'The Abbreviation / Code field is required.',
+            'name.required' => 'You must enter a currency name',
+            'name.min' => 'The currency name must be at least 2 characters',
+            'name.regex' => 'The currency name must contain only letters (no numbers)',
+            'description.required' => 'You must enter a currency description',
+            'description.min' => 'The currency description must be at least 2 characters',
+            'description.regex' => 'The currency description must contain only letters (no numbers)',
+            'symbol.required' => 'You must enter a currency symbol',
+            'symbol.regex' => 'The currency symbol must not contain numbers',
+            'encode_html_symbol.required' => 'You must enter an HTML encode symbol',
         ]);
 
         $currency->update([
@@ -469,8 +583,8 @@ class WebSettingsController extends Controller
     {
         $query = Department::query();
 
-        if ($request->filled('search')) {
-            $search = $request->input('search');
+        $search = $request->input('search') ?? $request->input('q');
+        if (!empty($search)) {
             $query->where('description', 'like', "%{$search}%");
         }
 
@@ -479,9 +593,19 @@ class WebSettingsController extends Controller
             $perPage = 10;
         }
 
-        $departments = $query->orderBy('id', 'asc')->paginate($perPage)->withQueryString();
+        $allowedSorts = [
+            'id' => 'id',
+            'description' => 'description',
+        ];
+        $sort = $request->input('sort', 'id');
+        if (!array_key_exists($sort, $allowedSorts)) {
+            $sort = 'id';
+        }
+        $dir = strtolower((string) $request->input('dir', 'asc')) === 'desc' ? 'desc' : 'asc';
 
-        return view('settings.departments.index', ['items' => $departments, 'departments' => $departments]);
+        $departments = $query->orderBy($allowedSorts[$sort], $dir)->paginate($perPage)->withQueryString();
+
+        return view('settings.departments.index', ['items' => $departments, 'departments' => $departments, 'sort' => $sort, 'dir' => $dir]);
     }
 
     public function createDepartment()
@@ -498,13 +622,20 @@ class WebSettingsController extends Controller
 
     public function storeDepartment(Request $request)
     {
-        $desc = $request->input('description') ?? $request->input('name');
-        if (empty($desc)) {
-            return back()->withErrors(['description' => 'The Description field is required.']);
+        if (!$request->filled('description') && $request->filled('name')) {
+            $request->merge(['description' => $request->input('name')]);
         }
 
+        $validated = $request->validate([
+            'description' => ['required', 'string', 'min:2', 'max:191', 'regex:/^[A-Za-z\s]+$/'],
+        ], [
+            'description.required' => 'You must enter a department description',
+            'description.min' => 'The department description must be at least 2 characters',
+            'description.regex' => 'The department description must contain only letters (no numbers or special characters)',
+        ]);
+
         Department::create([
-            'description' => $desc,
+            'description' => $validated['description'],
             'active' => 1,
         ]);
 
@@ -514,13 +645,20 @@ class WebSettingsController extends Controller
     public function updateDepartment(Request $request, $id)
     {
         $department = Department::findOrFail($id);
-        $desc = $request->input('description') ?? $request->input('name');
-        if (empty($desc)) {
-            return back()->withErrors(['description' => 'The Description field is required.']);
+        if (!$request->filled('description') && $request->filled('name')) {
+            $request->merge(['description' => $request->input('name')]);
         }
 
+        $validated = $request->validate([
+            'description' => ['required', 'string', 'min:2', 'max:191', 'regex:/^[A-Za-z\s]+$/'],
+        ], [
+            'description.required' => 'You must enter a department description',
+            'description.min' => 'The department description must be at least 2 characters',
+            'description.regex' => 'The department description must contain only letters (no numbers or special characters)',
+        ]);
+
         $department->update([
-            'description' => $desc,
+            'description' => $validated['description'],
         ]);
 
         return redirect()->route('settings.departments')->with('success', 'Department data have been saved');
@@ -542,8 +680,8 @@ class WebSettingsController extends Controller
     {
         $query = PackType::query();
 
-        if ($request->filled('search')) {
-            $search = $request->input('search');
+        $search = $request->input('search') ?? $request->input('q');
+        if (!empty($search)) {
             $query->where('description', 'like', "%{$search}%");
         }
 
@@ -552,9 +690,19 @@ class WebSettingsController extends Controller
             $perPage = 10;
         }
 
-        $packTypes = $query->orderBy('id', 'asc')->paginate($perPage)->withQueryString();
+        $allowedSorts = [
+            'id' => 'id',
+            'description' => 'description',
+        ];
+        $sort = $request->input('sort', 'id');
+        if (!array_key_exists($sort, $allowedSorts)) {
+            $sort = 'id';
+        }
+        $dir = strtolower((string) $request->input('dir', 'asc')) === 'desc' ? 'desc' : 'asc';
 
-        return view('settings.pack-types.index', ['items' => $packTypes, 'packTypes' => $packTypes]);
+        $packTypes = $query->orderBy($allowedSorts[$sort], $dir)->paginate($perPage)->withQueryString();
+
+        return view('settings.pack-types.index', ['items' => $packTypes, 'packTypes' => $packTypes, 'sort' => $sort, 'dir' => $dir]);
     }
 
     public function createPackType()
@@ -571,8 +719,16 @@ class WebSettingsController extends Controller
 
     public function storePackType(Request $request)
     {
+        if (!$request->filled('description') && $request->filled('name')) {
+            $request->merge(['description' => $request->input('name')]);
+        }
+
         $data = $request->validate([
-            'description' => 'required|string|max:191',
+            'description' => ['required', 'string', 'min:2', 'max:191', 'regex:/^[A-Za-z\s]+$/'],
+        ], [
+            'description.required' => 'You must enter a description',
+            'description.min' => 'The payment type description must be at least 2 characters',
+            'description.regex' => 'The description must contain only letters (no numbers or special characters)',
         ]);
         $data['active'] = 1;
         $data['version'] = 0;
@@ -585,8 +741,16 @@ class WebSettingsController extends Controller
     public function updatePackType(Request $request, $id)
     {
         $packType = PackType::findOrFail($id);
+        if (!$request->filled('description') && $request->filled('name')) {
+            $request->merge(['description' => $request->input('name')]);
+        }
+
         $data = $request->validate([
-            'description' => 'required|string|max:191',
+            'description' => ['required', 'string', 'min:2', 'max:191', 'regex:/^[A-Za-z\s]+$/'],
+        ], [
+            'description.required' => 'You must enter a description',
+            'description.min' => 'The payment type description must be at least 2 characters',
+            'description.regex' => 'The description must contain only letters (no numbers or special characters)',
         ]);
 
         $packType->update($data);
@@ -610,8 +774,8 @@ class WebSettingsController extends Controller
     {
         $query = PaymentType::query();
 
-        if ($request->filled('search')) {
-            $search = $request->input('search');
+        $search = $request->input('search') ?? $request->input('q');
+        if (!empty($search)) {
             $query->where('description', 'like', "%{$search}%");
         }
 
@@ -620,9 +784,19 @@ class WebSettingsController extends Controller
             $perPage = 10;
         }
 
-        $paymentTypes = $query->orderBy('id', 'asc')->paginate($perPage)->withQueryString();
+        $allowedSorts = [
+            'id' => 'id',
+            'description' => 'description',
+        ];
+        $sort = $request->input('sort', 'id');
+        if (!array_key_exists($sort, $allowedSorts)) {
+            $sort = 'id';
+        }
+        $dir = strtolower((string) $request->input('dir', 'asc')) === 'desc' ? 'desc' : 'asc';
 
-        return view('settings.payment-types.index', ['items' => $paymentTypes, 'paymentTypes' => $paymentTypes]);
+        $paymentTypes = $query->orderBy($allowedSorts[$sort], $dir)->paginate($perPage)->withQueryString();
+
+        return view('settings.payment-types.index', ['items' => $paymentTypes, 'paymentTypes' => $paymentTypes, 'sort' => $sort, 'dir' => $dir]);
     }
 
     public function createPaymentType()
@@ -640,7 +814,11 @@ class WebSettingsController extends Controller
     public function storePaymentType(Request $request)
     {
         $data = $request->validate([
-            'description' => 'required|string|max:191',
+            'description' => ['required', 'string', 'min:2', 'max:191', 'regex:/^[A-Za-z\s]+$/'],
+        ], [
+            'description.required' => 'You must enter a description',
+            'description.min' => 'The payment type description must be at least 2 characters',
+            'description.regex' => 'The description must contain only letters (no numbers or special characters)',
         ]);
         $data['active'] = 1;
         $data['version'] = 0;
@@ -654,7 +832,11 @@ class WebSettingsController extends Controller
     {
         $paymentType = PaymentType::findOrFail($id);
         $data = $request->validate([
-            'description' => 'required|string|max:191',
+            'description' => ['required', 'string', 'min:2', 'max:191', 'regex:/^[A-Za-z\s]+$/'],
+        ], [
+            'description.required' => 'You must enter a description',
+            'description.min' => 'The payment type description must be at least 2 characters',
+            'description.regex' => 'The description must contain only letters (no numbers or special characters)',
         ]);
 
         $paymentType->update($data);
@@ -708,7 +890,11 @@ class WebSettingsController extends Controller
     public function storePaymentTerm(Request $request)
     {
         $data = $request->validate([
-            'description' => 'required|string|max:191',
+            'description' => ['required', 'string', 'min:2', 'max:191', 'regex:/^[A-Za-z\s\-_&().\/]+$/'],
+        ], [
+            'description.required' => 'You must enter a description',
+            'description.min' => 'The payment type description must be at least 2 characters',
+            'description.regex' => 'The description must contain only letters (no numbers)',
         ]);
         $data['active'] = 1;
         $data['version'] = 0;
@@ -722,7 +908,11 @@ class WebSettingsController extends Controller
     {
         $paymentTerm = PaymentTermsType::findOrFail($id);
         $data = $request->validate([
-            'description' => 'required|string|max:191',
+            'description' => ['required', 'string', 'min:2', 'max:191', 'regex:/^[A-Za-z\s\-_&().\/]+$/'],
+        ], [
+            'description.required' => 'You must enter a description',
+            'description.min' => 'The payment type description must be at least 2 characters',
+            'description.regex' => 'The description must contain only letters (no numbers)',
         ]);
 
         $paymentTerm->update($data);

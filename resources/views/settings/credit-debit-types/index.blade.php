@@ -15,6 +15,12 @@
                 @if(request()->filled('per_page'))
                     <input type="hidden" name="per_page" value="{{ request('per_page') }}">
                 @endif
+                @if(request()->filled('sort'))
+                    <input type="hidden" name="sort" value="{{ request('sort') }}">
+                @endif
+                @if(request()->filled('dir'))
+                    <input type="hidden" name="dir" value="{{ request('dir') }}">
+                @endif
                 <span class="material-icons-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-lg pointer-events-none">search</span>
                 <input type="text" 
                        name="search" 
@@ -51,6 +57,9 @@
                             'label' => 'Description',
                             'action' => route('settings.bulk-destroy', 'credit-debit-types'),
                             'allowed' => auth()->user()?->hasPermission('SYSTEM_SETTINGS', 'FULL') ?? false,
+                            'sortField' => 'description',
+                            'currentSort' => $sort ?? 'id',
+                            'currentDir' => $dir ?? 'asc',
                         ])
                     </tr>
                 </thead>
