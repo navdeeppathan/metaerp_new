@@ -37,8 +37,30 @@ class WebContactController extends Controller
             $perPage = 10;
         }
 
-        $contacts = $query->orderBy('name')->paginate($perPage)->withQueryString();
-        return view('contacts.index', compact('contacts'));
+        $allowedSorts = [
+            'id' => 'id',
+            'name' => 'name',
+            'code_meta' => 'code_meta',
+            'vat' => 'vat',
+            'country' => 'country',
+        ];
+        $sort = $request->input('sort', 'name');
+        if (!array_key_exists($sort, $allowedSorts)) {
+            $sort = 'name';
+        }
+        $dir = strtolower((string) $request->input('dir', 'asc')) === 'desc' ? 'desc' : 'asc';
+
+        if ($sort === 'country') {
+            $query->orderBy(
+                Country::select('name')->whereColumn('countries.id', 'contacts.country_id')->limit(1),
+                $dir
+            );
+        } else {
+            $query->orderBy($allowedSorts[$sort], $dir);
+        }
+
+        $contacts = $query->paginate($perPage)->withQueryString();
+        return view('contacts.index', compact('contacts', 'sort', 'dir'));
     }
 
     public function create()
@@ -70,10 +92,10 @@ class WebContactController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
+            'name' => 'required|string|min:5|max:255',
             'companyId' => 'nullable|exists:companies,id',
             'type_id' => 'nullable|exists:types,id',
-            'language_id' => 'nullable|exists:languages,id',
+            'language_id' => 'required|exists:languages,id',
             'countryId' => 'required|exists:countries,id',
             'codeMeta' => 'nullable|string|max:64',
             'registration' => 'nullable|string',
@@ -82,7 +104,16 @@ class WebContactController extends Controller
             'website' => 'nullable|string',
             'additionalInformation' => 'nullable|string',
             'product_id' => 'nullable|exists:products,id',
+        ], [
+            'name.required' => 'You must enter a name',
+            'name.min' => 'Name must be at least 5 characters',
+            'language_id.required' => 'You must select a template language',
+            'countryId.required' => 'You must select a country',
         ]);
+
+        if ($addressErrors = $this->validateContactAddresses($request)) {
+            return back()->withErrors($addressErrors)->withInput();
+        }
 
         if (!empty($validated['companyId'])) {
             $allowed = $this->getAllowedContactCompanyIds();
@@ -112,7 +143,7 @@ class WebContactController extends Controller
         $this->syncContactAddresses($request, $contact);
         $this->syncContactBankAccounts($request, $contact);
 
-        return redirect()->route('contacts.show', $contact->id)->with('success', 'Contact data have been saved');
+        return redirect()->route('contacts.index')->with('success', 'Contact data have been saved');
     }
 
     public function update(Request $request, $id)
@@ -120,10 +151,10 @@ class WebContactController extends Controller
         $contact = Contact::findOrFail($id);
 
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
+            'name' => 'required|string|min:5|max:255',
             'companyId' => 'nullable|exists:companies,id',
             'type_id' => 'nullable|exists:types,id',
-            'language_id' => 'nullable|exists:languages,id',
+            'language_id' => 'required|exists:languages,id',
             'countryId' => 'required|exists:countries,id',
             'codeMeta' => 'nullable|string|max:64',
             'registration' => 'nullable|string',
@@ -132,7 +163,16 @@ class WebContactController extends Controller
             'website' => 'nullable|string',
             'additionalInformation' => 'nullable|string',
             'product_id' => 'nullable|exists:products,id',
+        ], [
+            'name.required' => 'You must enter a name',
+            'name.min' => 'Name must be at least 5 characters',
+            'language_id.required' => 'You must select a template language',
+            'countryId.required' => 'You must select a country',
         ]);
+
+        if ($addressErrors = $this->validateContactAddresses($request)) {
+            return back()->withErrors($addressErrors)->withInput();
+        }
 
         if (!empty($validated['companyId'])) {
             $allowed = $this->getAllowedContactCompanyIds();
@@ -162,7 +202,7 @@ class WebContactController extends Controller
         $this->syncContactAddresses($request, $contact);
         $this->syncContactBankAccounts($request, $contact);
 
-        return redirect()->route('contacts.show', $contact->id)->with('success', 'Contact data have been updated');
+        return redirect()->route('contacts.index')->with('success', 'Contact data have been updated');
     }
 
     public function destroy($id)
@@ -234,6 +274,51 @@ class WebContactController extends Controller
                 'type_ids' => $tid,
             ]);
         }
+    }
+
+    private function validateContactAddresses(Request $request): array
+    {
+        $addresses = $request->input('addresses');
+        if (!is_array($addresses)) {
+            return [];
+        }
+
+        $errors = [];
+        foreach ($addresses as $idx => $addrData) {
+            if (!is_array($addrData)) {
+                continue;
+            }
+            $hasAny = !empty($addrData['id'])
+                || trim((string) ($addrData['addressName'] ?? '')) !== ''
+                || trim((string) ($addrData['addressLine1'] ?? '')) !== ''
+                || trim((string) ($addrData['addressLine2'] ?? '')) !== ''
+                || trim((string) ($addrData['country_id'] ?? '')) !== ''
+                || trim((string) ($addrData['state'] ?? '')) !== ''
+                || trim((string) ($addrData['city'] ?? '')) !== ''
+                || trim((string) ($addrData['postalCode'] ?? '')) !== ''
+                || trim((string) ($addrData['postalBox'] ?? '')) !== ''
+                || trim((string) ($addrData['forGoogleMapsSearch'] ?? '')) !== '';
+
+            if (!$hasAny) {
+                continue;
+            }
+
+            $num = $idx + 1;
+            if (trim((string) ($addrData['addressName'] ?? '')) === '') {
+                $errors["addresses.{$idx}.addressName"] = "Address #{$num}: Address Name is required";
+            }
+            if (trim((string) ($addrData['addressLine1'] ?? '')) === '') {
+                $errors["addresses.{$idx}.addressLine1"] = "Address #{$num}: Address Line 1 is required";
+            }
+            if (trim((string) ($addrData['country_id'] ?? '')) === '') {
+                $errors["addresses.{$idx}.country_id"] = "Address #{$num}: Country is required";
+            }
+            if (trim((string) ($addrData['city'] ?? '')) === '') {
+                $errors["addresses.{$idx}.city"] = "Address #{$num}: City is required";
+            }
+        }
+
+        return $errors;
     }
 
     private function syncContactAddresses(Request $request, Contact $contact): void

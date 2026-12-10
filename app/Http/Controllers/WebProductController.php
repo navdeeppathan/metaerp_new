@@ -43,8 +43,20 @@ class WebProductController extends Controller
             $perPage = 10;
         }
 
-        $products = $query->orderBy('name')->paginate($perPage)->withQueryString();
-        return view('products.index', compact('products'));
+        $symbolCol = Schema::hasColumn('products', 'symbol') ? 'symbol' : 'chemicalFormula';
+        $allowedSorts = [
+            'name' => 'name',
+            'symbol' => $symbolCol,
+        ];
+        $sort = $request->input('sort', 'name');
+        $sortColumn = $allowedSorts[$sort] ?? 'name';
+        if (!array_key_exists($sort, $allowedSorts)) {
+            $sort = 'name';
+        }
+        $dir = strtolower((string) $request->input('dir', 'asc')) === 'desc' ? 'desc' : 'asc';
+
+        $products = $query->orderBy($sortColumn, $dir)->paginate($perPage)->withQueryString();
+        return view('products.index', compact('products', 'sort', 'dir'));
     }
 
     public function create()
@@ -62,10 +74,10 @@ class WebProductController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
+            'name' => 'required|string|min:2|max:255',
             'productCategory' => 'nullable|string',
             'product_category' => 'nullable|string',
-            'category' => 'nullable|string',
+            'category' => 'required_without_all:productCategory,product_category|nullable|string',
             'chemicalFormula' => 'nullable|string',
             'symbol' => 'nullable|string',
             'code' => 'nullable|string|max:64',
@@ -74,12 +86,17 @@ class WebProductController extends Controller
             'basel_code' => 'nullable|string',
             'base_code_annexix' => 'nullable|string',
             'unitOfMeasurement' => 'nullable|string',
-            'uom' => 'nullable|string',
+            'uom' => 'required_without:unitOfMeasurement|nullable|string',
             'ec_waste_code' => 'nullable|string',
             'eu_list_of_wastes' => 'nullable|string',
             'description' => 'nullable|string',
             'itemSpecification' => 'nullable|string',
             'item_specification' => 'nullable|string',
+        ], [
+            'name.required' => 'You must enter a product name',
+            'name.min' => 'The product name must be at least 2 characters',
+            'category.required_without_all' => 'You must select a category',
+            'uom.required_without' => 'You must enter an UOM',
         ]);
 
         $product = Product::create([
@@ -95,12 +112,23 @@ class WebProductController extends Controller
             'active' => $request->has('active') ? $request->boolean('active') : true,
         ]);
 
-        return redirect()->route('products.show', $product->id)->with('success', 'Product data have been saved');
+        return redirect()->route('products.index')->with('success', 'Product data have been saved');
     }
 
     public function update(Request $request, $id)
     {
         $product = Product::findOrFail($id);
+
+        $request->validate([
+            'name' => 'required|string|min:2|max:255',
+            'category' => 'required_without_all:productCategory,product_category|nullable|string',
+            'uom' => 'required_without:unitOfMeasurement|nullable|string',
+        ], [
+            'name.required' => 'You must enter a product name',
+            'name.min' => 'The product name must be at least 2 characters',
+            'category.required_without_all' => 'You must select a category',
+            'uom.required_without' => 'You must enter an UOM',
+        ]);
         
         $data = [];
         if ($request->has('name')) $data['name'] = $request->input('name');
@@ -135,7 +163,7 @@ class WebProductController extends Controller
 
         $product->update($data);
 
-        return redirect()->route('products.show', $product->id)->with('success', 'Product data have been saved');
+        return redirect()->route('products.index')->with('success', 'Product data have been saved');
     }
 
     public function destroy($id)

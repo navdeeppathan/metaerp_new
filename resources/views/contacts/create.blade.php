@@ -198,6 +198,8 @@
             id="contact-form"
             method="POST"
             action="{{ $contact->exists ? route('contacts.update', $contact->id) : route('contacts.store') }}"
+            novalidate
+            @submit="handleSubmit($event)"
             class="pt-6 max-w-4xl"
         >
             @csrf
@@ -224,25 +226,31 @@
 
                 <!-- Row 1: Name * (left) + Meta company (right) -->
                 <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
-                    <div class="md:col-span-7 relative">
+                    <div class="md:col-span-7">
                         <div class="relative">
-                            <span class="material-icons-outlined text-slate-500 text-lg absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">apartment</span>
-                            <input
-                                type="text"
-                                name="name"
-                                id="name"
-                                required
-                                value="{{ old('name', $contact->name) }}"
-                                class="peer w-full pl-9 pr-3.5 py-3 rounded border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none transition-colors"
-                                placeholder="Name"
-                            />
+                            <div class="relative">
+                                <span class="material-icons-outlined text-slate-500 text-lg absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">apartment</span>
+                                <input
+                                    type="text"
+                                    name="name"
+                                    id="name"
+                                    x-model="name"
+                                    @input="touch('name')"
+                                    @blur="touch('name')"
+                                    :class="errors.name ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                                    class="peer w-full pl-9 pr-3.5 py-3 rounded border bg-white text-slate-800 text-sm focus:outline-none transition-colors"
+                                    placeholder="Name"
+                                />
+                            </div>
+                            <label
+                                for="name"
+                                :class="errors.name ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                                class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal pointer-events-none transition-all"
+                            >
+                                Name <span class="text-slate-400">*</span>
+                            </label>
                         </div>
-                        <label
-                            for="name"
-                            class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                        >
-                            Name <span class="text-slate-400">*</span>
-                        </label>
+                        <p x-show="errors.name" x-text="errors.name" x-cloak class="text-xs text-red-500 mt-1"></p>
                     </div>
 
                     <div class="md:col-span-5 relative">
@@ -295,50 +303,65 @@
                 <!-- Row 3: Template language * + Country * + Code Meta -->
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <!-- Template language * -->
-                    <div class="relative">
-                        <select
-                            name="language_id"
-                            id="language_id"
-                            class="peer w-full px-3.5 py-3 rounded border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none transition-colors appearance-none cursor-pointer"
-                        >
-                            <option value="">Template language</option>
-                            @foreach($languages as $lang)
-                                <option value="{{ $lang->id }}" {{ (string) $selectedLanguageId === (string) $lang->id ? 'selected' : '' }}>
-                                    {{ $lang->name }}
-                                </option>
-                            @endforeach
-                        </select>
-                        <label
-                            for="language_id"
-                            class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                        >
-                            Template language <span class="text-slate-400">*</span>
-                        </label>
-                        <span class="material-icons-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">arrow_drop_down</span>
+                    <div>
+                        <div class="relative">
+                            <select
+                                name="language_id"
+                                id="language_id"
+                                x-model="languageId"
+                                @change="touch('languageId')"
+                                @blur="touch('languageId')"
+                                :class="errors.languageId ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                                class="peer w-full px-3.5 py-3 rounded border bg-white text-slate-800 text-sm focus:outline-none transition-colors appearance-none cursor-pointer"
+                            >
+                                <option value="">Template language</option>
+                                @foreach($languages as $lang)
+                                    <option value="{{ $lang->id }}" {{ (string) $selectedLanguageId === (string) $lang->id ? 'selected' : '' }}>
+                                        {{ $lang->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            <label
+                                for="language_id"
+                                :class="errors.languageId ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                                class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal pointer-events-none transition-all"
+                            >
+                                Template language <span class="text-slate-400">*</span>
+                            </label>
+                            <span class="material-icons-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">arrow_drop_down</span>
+                        </div>
+                        <p x-show="errors.languageId" x-text="errors.languageId" x-cloak class="text-xs text-red-500 mt-1"></p>
                     </div>
 
                     <!-- Country * -->
-                    <div class="relative">
-                        <select
-                            name="countryId"
-                            id="countryId"
-                            required
-                            class="peer w-full px-3.5 py-3 rounded border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none transition-colors appearance-none cursor-pointer"
-                        >
-                            <option value="">Country</option>
-                            @foreach($countries as $cntry)
-                                <option value="{{ $cntry->id }}" {{ old('countryId', $contact->countryId) == $cntry->id ? 'selected' : '' }}>
-                                    {{ $cntry->name }}
-                                </option>
-                            @endforeach
-                        </select>
-                        <label
-                            for="countryId"
-                            class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                        >
-                            Country <span class="text-slate-400">*</span>
-                        </label>
-                        <span class="material-icons-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">arrow_drop_down</span>
+                    <div>
+                        <div class="relative">
+                            <select
+                                name="countryId"
+                                id="countryId"
+                                x-model="countryId"
+                                @change="touch('countryId')"
+                                @blur="touch('countryId')"
+                                :class="errors.countryId ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                                class="peer w-full px-3.5 py-3 rounded border bg-white text-slate-800 text-sm focus:outline-none transition-colors appearance-none cursor-pointer"
+                            >
+                                <option value="">Country</option>
+                                @foreach($countries as $cntry)
+                                    <option value="{{ $cntry->id }}" {{ old('countryId', $contact->countryId) == $cntry->id ? 'selected' : '' }}>
+                                        {{ $cntry->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            <label
+                                for="countryId"
+                                :class="errors.countryId ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                                class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal pointer-events-none transition-all"
+                            >
+                                Country <span class="text-slate-400">*</span>
+                            </label>
+                            <span class="material-icons-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">arrow_drop_down</span>
+                        </div>
+                        <p x-show="errors.countryId" x-text="errors.countryId" x-cloak class="text-xs text-red-500 mt-1"></p>
                     </div>
 
                     <!-- Code Meta with Building Icon -->
@@ -503,42 +526,56 @@
                         </div>
 
                         <!-- Address Name * with Pin Icon -->
-                        <div class="relative">
+                        <div>
                             <div class="relative">
-                                <span class="material-icons text-slate-500 text-lg absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">location_on</span>
-                                <input
-                                    type="text"
-                                    :name="'addresses[' + aIdx + '][addressName]'"
-                                    :id="'addr_name_' + aIdx"
-                                    x-model="addr.addressName"
-                                    class="peer w-full pl-9 pr-3.5 py-3 rounded border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none transition-colors"
-                                    placeholder="Address Name"
-                                />
+                                <div class="relative">
+                                    <span class="material-icons text-slate-500 text-lg absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">location_on</span>
+                                    <input
+                                        type="text"
+                                        :name="'addresses[' + aIdx + '][addressName]'"
+                                        :id="'addr_name_' + aIdx"
+                                        x-model="addr.addressName"
+                                        @input="touchAddress(aIdx, 'addressName')"
+                                        @blur="touchAddress(aIdx, 'addressName')"
+                                        :class="addrErr(aIdx, 'addressName') ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                                        class="peer w-full pl-9 pr-3.5 py-3 rounded border bg-white text-slate-800 text-sm focus:outline-none transition-colors"
+                                        placeholder="Address Name"
+                                    />
+                                </div>
+                                <label
+                                    :for="'addr_name_' + aIdx"
+                                    :class="addrErr(aIdx, 'addressName') ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                                    class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal pointer-events-none transition-all"
+                                >
+                                    Address Name <span class="text-slate-400">*</span>
+                                </label>
                             </div>
-                            <label
-                                :for="'addr_name_' + aIdx"
-                                class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                            >
-                                Address Name <span class="text-slate-400">*</span>
-                            </label>
+                            <p x-show="addrErr(aIdx, 'addressName')" x-text="addrErr(aIdx, 'addressName')" x-cloak class="text-xs text-red-500 mt-1"></p>
                         </div>
 
                         <!-- Address Line 1 * -->
-                        <div class="relative">
-                            <input
-                                type="text"
-                                :name="'addresses[' + aIdx + '][addressLine1]'"
-                                :id="'addr_l1_' + aIdx"
-                                x-model="addr.addressLine1"
-                                class="peer w-full px-3.5 py-3 rounded border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none transition-colors"
-                                placeholder="Address Line 1"
-                            />
-                            <label
-                                :for="'addr_l1_' + aIdx"
-                                class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                            >
-                                Address Line 1 <span class="text-slate-400">*</span>
-                            </label>
+                        <div>
+                            <div class="relative">
+                                <input
+                                    type="text"
+                                    :name="'addresses[' + aIdx + '][addressLine1]'"
+                                    :id="'addr_l1_' + aIdx"
+                                    x-model="addr.addressLine1"
+                                    @input="touchAddress(aIdx, 'addressLine1')"
+                                    @blur="touchAddress(aIdx, 'addressLine1')"
+                                    :class="addrErr(aIdx, 'addressLine1') ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                                    class="peer w-full px-3.5 py-3 rounded border bg-white text-slate-800 text-sm focus:outline-none transition-colors"
+                                    placeholder="Address Line 1"
+                                />
+                                <label
+                                    :for="'addr_l1_' + aIdx"
+                                    :class="addrErr(aIdx, 'addressLine1') ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                                    class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal pointer-events-none transition-all"
+                                >
+                                    Address Line 1 <span class="text-slate-400">*</span>
+                                </label>
+                            </div>
+                            <p x-show="addrErr(aIdx, 'addressLine1')" x-text="addrErr(aIdx, 'addressLine1')" x-cloak class="text-xs text-red-500 mt-1"></p>
                         </div>
 
                         <!-- Address Line 2 -->
@@ -561,25 +598,32 @@
 
                         <!-- Country * + State/County -->
                         <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
-                            <div class="md:col-span-4 relative">
-                                <select
-                                    :name="'addresses[' + aIdx + '][country_id]'"
-                                    :id="'addr_cntry_' + aIdx"
-                                    x-model="addr.country_id"
-                                    class="peer w-full px-3.5 py-3 rounded border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none transition-colors appearance-none cursor-pointer"
-                                >
-                                    <option value="">Country</option>
-                                    @foreach($countries as $cntry)
-                                        <option value="{{ $cntry->id }}">{{ $cntry->name }}</option>
-                                    @endforeach
-                                </select>
-                                <label
-                                    :for="'addr_cntry_' + aIdx"
-                                    class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                                >
-                                    Country <span class="text-slate-400">*</span>
-                                </label>
-                                <span class="material-icons-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">arrow_drop_down</span>
+                            <div class="md:col-span-4">
+                                <div class="relative">
+                                    <select
+                                        :name="'addresses[' + aIdx + '][country_id]'"
+                                        :id="'addr_cntry_' + aIdx"
+                                        x-model="addr.country_id"
+                                        @change="touchAddress(aIdx, 'country_id')"
+                                        @blur="touchAddress(aIdx, 'country_id')"
+                                        :class="addrErr(aIdx, 'country_id') ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                                        class="peer w-full px-3.5 py-3 rounded border bg-white text-slate-800 text-sm focus:outline-none transition-colors appearance-none cursor-pointer"
+                                    >
+                                        <option value="">Country</option>
+                                        @foreach($countries as $cntry)
+                                            <option value="{{ $cntry->id }}">{{ $cntry->name }}</option>
+                                        @endforeach
+                                    </select>
+                                    <label
+                                        :for="'addr_cntry_' + aIdx"
+                                        :class="addrErr(aIdx, 'country_id') ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                                        class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal pointer-events-none transition-all"
+                                    >
+                                        Country <span class="text-slate-400">*</span>
+                                    </label>
+                                    <span class="material-icons-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">arrow_drop_down</span>
+                                </div>
+                                <p x-show="addrErr(aIdx, 'country_id')" x-text="addrErr(aIdx, 'country_id')" x-cloak class="text-xs text-red-500 mt-1"></p>
                             </div>
 
                             <div class="md:col-span-8 relative">
@@ -602,21 +646,28 @@
 
                         <!-- City * + Postal Code + Postal Box -->
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <div class="relative">
-                                <input
-                                    type="text"
-                                    :name="'addresses[' + aIdx + '][city]'"
-                                    :id="'addr_city_' + aIdx"
-                                    x-model="addr.city"
-                                    class="peer w-full px-3.5 py-3 rounded border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none transition-colors"
-                                    placeholder="City"
-                                />
-                                <label
-                                    :for="'addr_city_' + aIdx"
-                                    class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                                >
-                                    City <span class="text-slate-400">*</span>
-                                </label>
+                            <div>
+                                <div class="relative">
+                                    <input
+                                        type="text"
+                                        :name="'addresses[' + aIdx + '][city]'"
+                                        :id="'addr_city_' + aIdx"
+                                        x-model="addr.city"
+                                        @input="touchAddress(aIdx, 'city')"
+                                        @blur="touchAddress(aIdx, 'city')"
+                                        :class="addrErr(aIdx, 'city') ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                                        class="peer w-full px-3.5 py-3 rounded border bg-white text-slate-800 text-sm focus:outline-none transition-colors"
+                                        placeholder="City"
+                                    />
+                                    <label
+                                        :for="'addr_city_' + aIdx"
+                                        :class="addrErr(aIdx, 'city') ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                                        class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal pointer-events-none transition-all"
+                                    >
+                                        City <span class="text-slate-400">*</span>
+                                    </label>
+                                </div>
+                                <p x-show="addrErr(aIdx, 'city')" x-text="addrErr(aIdx, 'city')" x-cloak class="text-xs text-red-500 mt-1"></p>
                             </div>
 
                             <div class="relative">
@@ -986,13 +1037,121 @@
 function contactFormPage() {
     return {
         activeTab: 'basic-info',
+        name: @json(old('name', $contact->name ?? '')),
+        languageId: @json((string) $selectedLanguageId),
+        countryId: @json((string) old('countryId', $contact->countryId ?? '')),
         selectedCompanyId: @json((string) $selectedCompanyId),
         allowedCompanyIds: @json($allowedCompanyIds),
         addresses: @json($initialAddresses),
         bankAccounts: @json($initialBankAccounts),
+        touched: {},
+        errors: {},
+        addressErrors: {},
         get canEditCompany() {
             if (!this.selectedCompanyId) return true;
             return this.allowedCompanyIds.includes(Number(this.selectedCompanyId));
+        },
+        touch(field) {
+            this.touched[field] = true;
+            this.validateField(field);
+        },
+        validateField(field) {
+            if (field === 'name') {
+                const v = (this.name || '').trim();
+                if (!v) this.errors.name = 'You must enter a name';
+                else if (v.length < 5) this.errors.name = 'Name must be at least 5 characters';
+                else delete this.errors.name;
+            } else if (field === 'languageId') {
+                const v = String(this.languageId || '').trim();
+                if (!v) this.errors.languageId = 'You must select a template language';
+                else delete this.errors.languageId;
+            } else if (field === 'countryId') {
+                const v = String(this.countryId || '').trim();
+                if (!v) this.errors.countryId = 'You must select a country';
+                else delete this.errors.countryId;
+            }
+        },
+        hasAddressData(addr) {
+            if (!addr) return false;
+            return Boolean(
+                addr.id ||
+                String(addr.addressName || '').trim() ||
+                String(addr.addressLine1 || '').trim() ||
+                String(addr.addressLine2 || '').trim() ||
+                String(addr.country_id || '').trim() ||
+                String(addr.state || '').trim() ||
+                String(addr.city || '').trim() ||
+                String(addr.postalCode || '').trim() ||
+                String(addr.postalBox || '').trim() ||
+                String(addr.forGoogleMapsSearch || '').trim()
+            );
+        },
+        validateAddressField(idx, field) {
+            const addr = this.addresses[idx];
+            if (!addr) return;
+            const key = `${idx}.${field}`;
+            const val = String(addr[field] || '').trim();
+            const labels = {
+                addressName: 'You must enter an address name',
+                addressLine1: 'You must enter address line 1',
+                country_id: 'You must select a country',
+                city: 'You must enter a city',
+            };
+            if (!val) this.addressErrors[key] = labels[field] || 'This field is required';
+            else delete this.addressErrors[key];
+        },
+        touchAddress(idx, field) {
+            this.validateAddressField(idx, field);
+        },
+        addrErr(idx, field) {
+            return this.addressErrors[`${idx}.${field}`] || '';
+        },
+        validateAll() {
+            ['name', 'languageId', 'countryId'].forEach((f) => {
+                this.touched[f] = true;
+                this.validateField(f);
+            });
+            this.addressErrors = {};
+            this.addresses.forEach((addr, idx) => {
+                if (this.hasAddressData(addr)) {
+                    ['addressName', 'addressLine1', 'country_id', 'city'].forEach((f) => {
+                        this.validateAddressField(idx, f);
+                    });
+                }
+            });
+            return Object.keys(this.errors).length === 0 && Object.keys(this.addressErrors).length === 0;
+        },
+        handleSubmit(event) {
+            if (!this.validateAll()) {
+                event.preventDefault();
+                const basicMap = { name: 'name', languageId: 'language_id', countryId: 'countryId' };
+                const firstBasic = ['name', 'languageId', 'countryId'].find((k) => this.errors[k]);
+                if (firstBasic) {
+                    this.activeTab = 'basic-info';
+                    this.$nextTick(() => {
+                        const el = document.getElementById(basicMap[firstBasic]);
+                        if (el) el.focus();
+                        if (window.showToast) window.showToast(this.errors[firstBasic], 'error');
+                    });
+                    return;
+                }
+                const firstAddrKey = Object.keys(this.addressErrors)[0];
+                if (firstAddrKey) {
+                    const [idx, field] = firstAddrKey.split('.');
+                    const idMap = {
+                        addressName: `addr_name_${idx}`,
+                        addressLine1: `addr_l1_${idx}`,
+                        country_id: `addr_cntry_${idx}`,
+                        city: `addr_city_${idx}`,
+                    };
+                    this.activeTab = 'addresses';
+                    this.$nextTick(() => {
+                        const el = document.getElementById(idMap[field]);
+                        if (el) el.focus();
+                        if (window.showToast) window.showToast(this.addressErrors[firstAddrKey], 'error');
+                    });
+                }
+            }
         },
         addAddress() {
             this.addresses.push({

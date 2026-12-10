@@ -41,8 +41,7 @@
                 <button
                     type="submit"
                     form="product-form"
-                    :disabled="!canSave"
-                    :class="canSave ? 'bg-[#4f46e5] hover:bg-[#4338ca] text-white cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed'"
+                    :class="canSave ? 'bg-[#4f46e5] hover:bg-[#4338ca] text-white cursor-pointer' : 'bg-[#4f46e5]/60 hover:bg-[#4f46e5] text-white cursor-pointer'"
                     class="inline-flex items-center px-6 py-2 text-sm font-semibold rounded-full shadow-xs transition-colors"
                 >
                     Save
@@ -84,6 +83,8 @@
             id="product-form"
             method="POST"
             action="{{ $product->exists ? route('products.update', $product->id) : route('products.store') }}"
+            novalidate
+            @submit="handleSubmit($event)"
             @input="dirty = true"
             @change="dirty = true"
             class="pt-6 space-y-6 max-w-4xl"
@@ -94,23 +95,28 @@
             @endif
 
             <!-- Field 1: Name * -->
-            <div class="relative">
-                <input
-                    type="text"
-                    name="name"
-                    id="name"
-                    x-model="name"
-                    required
-                    value="{{ old('name', $product->name) }}"
-                    class="peer w-full px-3.5 py-3 rounded border border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-600 transition-colors"
-                    placeholder=" "
-                />
-                <label
-                    for="name"
-                    class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-indigo-600 pointer-events-none transition-all"
-                >
-                    Name <span class="text-slate-400">*</span>
-                </label>
+            <div>
+                <div class="relative">
+                    <input
+                        type="text"
+                        name="name"
+                        id="name"
+                        x-model="name"
+                        @input="touch('name')"
+                        @blur="touch('name')"
+                        :class="errors.name ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-indigo-600 focus:ring-indigo-600'"
+                        class="peer w-full px-3.5 py-3 rounded border bg-white text-slate-800 text-sm focus:outline-none focus:ring-1 transition-colors"
+                        placeholder=" "
+                    />
+                    <label
+                        for="name"
+                        :class="errors.name ? 'text-red-500' : 'text-indigo-600'"
+                        class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal pointer-events-none transition-all"
+                    >
+                        Name <span class="text-slate-400">*</span>
+                    </label>
+                </div>
+                <p x-show="errors.name" x-text="errors.name" x-cloak class="text-xs text-red-500 mt-1"></p>
             </div>
 
             <!-- Field: Active Checkbox -->
@@ -130,28 +136,34 @@
             </div>
 
             <!-- Field 2: Category * -->
-            <div class="relative">
-                <select
-                    name="category"
-                    id="category"
-                    x-model="category"
-                    required
-                    class="peer w-full px-3.5 py-3 rounded border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none transition-colors appearance-none cursor-pointer"
-                >
-                    <option value="">Select Category</option>
-                    @foreach(['COMMODITIES', 'FERROUS', 'NON_FERROUS', 'SCRAP', 'SERVICES'] as $cat)
-                        <option value="{{ $cat }}" {{ old('category', $product->category ?? $product->productCategory) === $cat ? 'selected' : '' }}>
-                            {{ $cat }}
-                        </option>
-                    @endforeach
-                </select>
-                <label
-                    for="category"
-                    class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                >
-                    Category <span class="text-slate-400">*</span>
-                </label>
-                <span class="material-icons-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">arrow_drop_down</span>
+            <div>
+                <div class="relative">
+                    <select
+                        name="category"
+                        id="category"
+                        x-model="category"
+                        @change="touch('category')"
+                        @blur="touch('category')"
+                        :class="errors.category ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                        class="peer w-full px-3.5 py-3 rounded border bg-white text-slate-800 text-sm focus:outline-none transition-colors appearance-none cursor-pointer"
+                    >
+                        <option value="">Select Category</option>
+                        @foreach(['COMMODITIES', 'RESIDUES'] as $cat)
+                            <option value="{{ $cat }}" {{ old('category', $product->category ?? $product->productCategory) === $cat ? 'selected' : '' }}>
+                                {{ $cat }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <label
+                        for="category"
+                        :class="errors.category ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                        class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal pointer-events-none transition-all"
+                    >
+                        Category <span class="text-slate-400">*</span>
+                    </label>
+                    <span class="material-icons-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">arrow_drop_down</span>
+                </div>
+                <p x-show="errors.category" x-text="errors.category" x-cloak class="text-xs text-red-500 mt-1"></p>
             </div>
 
             <!-- Field 3: Symbol -->
@@ -227,23 +239,28 @@
             </div>
 
             <!-- Field 7: UOM * -->
-            <div class="relative">
-                <input
-                    type="text"
-                    name="uom"
-                    id="uom"
-                    x-model="uom"
-                    required
-                    value="{{ old('uom', $product->unitOfMeasurement ?? $product->uom ?? 'MT') }}"
-                    class="peer w-full px-3.5 py-3 rounded border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none transition-colors"
-                    placeholder=" "
-                />
-                <label
-                    for="uom"
-                    class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                >
-                    UOM <span class="text-slate-400">*</span>
-                </label>
+            <div>
+                <div class="relative">
+                    <input
+                        type="text"
+                        name="uom"
+                        id="uom"
+                        x-model="uom"
+                        @input="touch('uom')"
+                        @blur="touch('uom')"
+                        :class="errors.uom ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                        class="peer w-full px-3.5 py-3 rounded border bg-white text-slate-800 text-sm focus:outline-none transition-colors"
+                        placeholder=" "
+                    />
+                    <label
+                        for="uom"
+                        :class="errors.uom ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                        class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal pointer-events-none transition-all"
+                    >
+                        UOM <span class="text-slate-400">*</span>
+                    </label>
+                </div>
+                <p x-show="errors.uom" x-text="errors.uom" x-cloak class="text-xs text-red-500 mt-1"></p>
             </div>
 
             <!-- Field 8: EC List Of Wastes -->
@@ -340,11 +357,54 @@ function productFormPage() {
         name: @json(old('name', $product->name ?? '')),
         category: @json(old('category', $product->category ?? $product->productCategory ?? '')),
         uom: @json(old('uom', $product->unitOfMeasurement ?? $product->uom ?? 'MT')),
+        touched: {},
+        errors: {},
+        touch(field) {
+            this.touched[field] = true;
+            this.validateField(field);
+        },
+        validateField(field) {
+            if (field === 'name') {
+                const v = (this.name || '').trim();
+                if (!v) this.errors.name = 'You must enter a product name';
+                else if (v.length < 2) this.errors.name = 'The product name must be at least 2 characters';
+                else delete this.errors.name;
+            } else if (field === 'category') {
+                const v = (this.category || '').trim();
+                if (!v) this.errors.category = 'You must select a category';
+                else delete this.errors.category;
+            } else if (field === 'uom') {
+                const v = (this.uom || '').trim();
+                if (!v) this.errors.uom = 'You must enter an UOM';
+                else delete this.errors.uom;
+            }
+        },
+        validateAll() {
+            ['name', 'category', 'uom'].forEach((f) => {
+                this.touched[f] = true;
+                this.validateField(f);
+            });
+            return Object.keys(this.errors).length === 0;
+        },
         get canSave() {
-            const valid = this.name.trim().length > 0 &&
-                          this.category.trim().length > 0 &&
-                          this.uom.trim().length > 0;
-            return this.isEdit ? (valid && this.dirty) : valid;
+            return (this.name || '').trim().length >= 2 &&
+                   (this.category || '').trim().length > 0 &&
+                   (this.uom || '').trim().length > 0;
+        },
+        handleSubmit(event) {
+            if (!this.validateAll()) {
+                event.preventDefault();
+                const firstKey = ['name', 'category', 'uom'].find((k) => this.errors[k]);
+                this.$nextTick(() => {
+                    if (firstKey) {
+                        const el = document.getElementById(firstKey);
+                        if (el) el.focus();
+                    }
+                    if (firstKey && window.showToast) {
+                        window.showToast(this.errors[firstKey], 'error');
+                    }
+                });
+            }
         },
     };
 }

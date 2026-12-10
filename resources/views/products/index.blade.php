@@ -24,6 +24,12 @@
                 @if(request()->filled('per_page'))
                     <input type="hidden" name="per_page" value="{{ request('per_page') }}">
                 @endif
+                @if(request()->filled('sort'))
+                    <input type="hidden" name="sort" value="{{ request('sort') }}">
+                @endif
+                @if(request()->filled('dir'))
+                    <input type="hidden" name="dir" value="{{ request('dir') }}">
+                @endif
                 <span class="material-icons-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-lg pointer-events-none">search</span>
                 <input
                     type="text"
@@ -68,9 +74,22 @@
                             'class' => 'py-4 px-6 font-semibold text-slate-800 text-xs sm:text-sm w-3/5',
                             'action' => route('products.bulk-destroy'),
                             'allowed' => auth()->user()?->hasPermission('PRODUCT', 'FULL') ?? false,
+                            'sortField' => 'name',
+                            'currentSort' => $sort ?? 'name',
+                            'currentDir' => $dir ?? 'asc',
                         ])
+                        @php
+                            $isSymSorted = ($sort ?? 'name') === 'symbol';
+                            $nextSymDir = ($isSymSorted && ($dir ?? 'asc') === 'asc') ? 'desc' : 'asc';
+                            $symHref = request()->fullUrlWithQuery(['sort' => 'symbol', 'dir' => $nextSymDir, 'page' => 1]);
+                        @endphp
                         <th scope="col" class="py-4 px-6 font-semibold text-slate-800 text-xs sm:text-sm">
-                            Symbol
+                            <a href="{{ $symHref }}" class="inline-flex items-center gap-1 group hover:text-indigo-600 transition-colors">
+                                <span>Symbol</span>
+                                <span class="material-icons text-sm leading-none {{ $isSymSorted ? 'text-indigo-600' : 'text-slate-400 opacity-0 group-hover:opacity-100' }} transition-opacity">
+                                    {{ ($isSymSorted && ($dir ?? 'asc') === 'desc') ? 'arrow_downward' : 'arrow_upward' }}
+                                </span>
+                            </a>
                         </th>
                     </tr>
                 </thead>
