@@ -900,11 +900,10 @@ class WebSettingsController extends Controller
     public function storePaymentTerm(Request $request)
     {
         $data = $request->validate([
-            'description' => ['required', 'string', 'min:2', 'max:191', 'regex:/^[A-Za-z\s]+$/'],
+            'description' => ['required', 'string', 'min:2', 'max:191'],
         ], [
             'description.required' => 'You must enter a description',
             'description.min' => 'The payment type description must be at least 2 characters',
-            'description.regex' => 'The description must contain only letters (no numbers or special characters)',
         ]);
         $data['active'] = 1;
         $data['version'] = 0;
@@ -918,11 +917,10 @@ class WebSettingsController extends Controller
     {
         $paymentTerm = PaymentTermsType::findOrFail($id);
         $data = $request->validate([
-            'description' => ['required', 'string', 'min:2', 'max:191', 'regex:/^[A-Za-z\s]+$/'],
+            'description' => ['required', 'string', 'min:2', 'max:191'],
         ], [
             'description.required' => 'You must enter a description',
             'description.min' => 'The payment type description must be at least 2 characters',
-            'description.regex' => 'The description must contain only letters (no numbers or special characters)',
         ]);
 
         $paymentTerm->update($data);

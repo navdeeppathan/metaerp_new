@@ -110,9 +110,7 @@ function paymentTermFormPage() {
         touched: {},
         errors: {},
         handleDescInput(event) {
-            const cleaned = (event.target.value || '').replace(/[^A-Za-z\s]/g, '');
-            if (cleaned !== event.target.value) event.target.value = cleaned;
-            this.description = cleaned;
+            this.description = event.target.value || '';
             this.touch('description');
         },
         touch(field) {
@@ -123,14 +121,13 @@ function paymentTermFormPage() {
             if (field === 'description') {
                 const v = (this.description || '').trim();
                 if (!v) this.errors.description = 'You must enter a description';
-                else if (!/^[A-Za-z\s]+$/.test(v)) this.errors.description = 'The description must contain only letters (no numbers or special characters)';
                 else if (v.length < 2) this.errors.description = 'The payment type description must be at least 2 characters';
                 else delete this.errors.description;
             }
         },
         get isFormValid() {
             const v = (this.description || '').trim();
-            return v.length >= 2 && /^[A-Za-z\s]+$/.test(v);
+            return v.length >= 2;
         },
         handleSubmit(event) {
             this.touch('description');
