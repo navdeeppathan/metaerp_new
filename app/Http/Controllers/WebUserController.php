@@ -30,12 +30,25 @@ class WebUserController extends Controller
             $perPage = 10;
         }
 
-        $users = $query->orderBy('name')->paginate($perPage)->withQueryString();
+        $allowedSorts = [
+            'name' => 'name',
+            'username' => 'username',
+            'display_name' => 'display_name',
+            'active' => 'active',
+        ];
+        $sort = $request->input('sort', 'name');
+        $sortColumn = $allowedSorts[$sort] ?? 'name';
+        if (!array_key_exists($sort, $allowedSorts)) {
+            $sort = 'name';
+        }
+        $dir = strtolower((string) $request->input('dir', 'asc')) === 'desc' ? 'desc' : 'asc';
+
+        $users = $query->orderBy($sortColumn, $dir)->paginate($perPage)->withQueryString();
         $accessGroups = AccessGroup::where('active', true)->orderBy('name')->get();
         $companies = Company::where('active', true)->orderBy('name')->get();
         $groups = $accessGroups;
 
-        return view('users.index', compact('users', 'accessGroups', 'companies', 'groups'));
+        return view('users.index', compact('users', 'accessGroups', 'companies', 'groups', 'sort', 'dir'));
     }
 
     public function create()
@@ -64,12 +77,25 @@ class WebUserController extends Controller
         }
 
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
+            'name' => 'required|string|min:5|max:255',
+            'displayName' => 'required_without:display_name|nullable|string|max:255',
+            'display_name' => 'nullable|string|max:255',
+            'occupation' => 'required|string|min:4|max:255',
+            'email_prefix' => 'required_without:username|nullable|string|max:150',
             'username' => 'nullable|string|max:191',
             'password' => 'required|string|min:5|confirmed',
             'role' => 'nullable|string',
-            'occupation' => 'nullable|string',
             'photo' => 'nullable|image|mimes:jpeg,jpg,png|max:5120',
+        ], [
+            'name.required' => 'You must enter an user name',
+            'name.min' => 'The user name must be at least 5 characters',
+            'displayName.required_without' => 'You must enter a display name',
+            'occupation.required' => 'You must enter an occupation',
+            'occupation.min' => 'The occupation must be at least 4 characters',
+            'email_prefix.required_without' => 'You must enter an e-mail',
+            'password.required' => 'You must enter a password',
+            'password.min' => 'The password must be at least 5 characters',
+            'password.confirmed' => 'Passwords must match',
         ]);
 
         $finalUsername = $username ?: ($validated['username'] ?? ($request->input('name') . rand(100, 999)));
@@ -124,7 +150,21 @@ class WebUserController extends Controller
     {
         $user = User::findOrFail($id);
         $request->validate([
+            'name' => 'required|string|min:5|max:255',
+            'displayName' => 'required_without:display_name|nullable|string|max:255',
+            'display_name' => 'nullable|string|max:255',
+            'occupation' => 'required|string|min:4|max:255',
+            'email_prefix' => 'nullable|string|max:150',
+            'password' => 'nullable|string|min:5|confirmed',
             'photo' => 'nullable|image|mimes:jpeg,jpg,png|max:5120',
+        ], [
+            'name.required' => 'You must enter an user name',
+            'name.min' => 'The user name must be at least 5 characters',
+            'displayName.required_without' => 'You must enter a display name',
+            'occupation.required' => 'You must enter an occupation',
+            'occupation.min' => 'The occupation must be at least 4 characters',
+            'password.min' => 'The password must be at least 5 characters',
+            'password.confirmed' => 'Passwords must match',
         ]);
 
         $data = $request->only(['name', 'occupation', 'role']);
@@ -191,7 +231,7 @@ class WebUserController extends Controller
             }
         }
 
-        return redirect()->route('users.show', $user->id)->with('success', 'User updated successfully');
+        return redirect()->route('users.index')->with('success', 'User updated successfully');
     }
 
     public function uploadSignature(Request $request, $id)
@@ -212,14 +252,48 @@ class WebUserController extends Controller
         return back()->with('error', 'No file was provided');
     }
 
+    public function destroy($id)
+    {
+        $result = $this->deleteUsersByIds([(int) $id]);
+        if ($result['error']) {
+            return redirect()->route('users.index')->with('error', $result['error']);
+        }
+        return redirect()->route('users.index')->with('success', $result['message']);
+    }
+
     public function bulkDestroy(Request $request)
     {
-        $ids = array_filter(array_map('intval', (array) $request->input('ids', [])));
-        $authId = auth()->id();
-        $ids = array_values(array_diff($ids, [$authId]));
-        if (!empty($ids)) {
-            User::whereIn('id', $ids)->update(['active' => 0]);
+        $result = $this->deleteUsersByIds((array) $request->input('ids', []));
+        if ($result['error']) {
+            return redirect()->route('users.index')->with('error', $result['error']);
         }
-        return redirect()->route('users.index')->with('success', 'Selected users have been removed');
+        return redirect()->route('users.index')->with('success', $result['message']);
+    }
+
+    private function deleteUsersByIds(array $rawIds): array
+    {
+        $requested = array_values(array_unique(array_filter(array_map('intval', $rawIds))));
+        if (empty($requested)) {
+            return ['error' => 'No users were selected.', 'message' => ''];
+        }
+
+        $authId = auth()->id();
+        $ids = array_values(array_diff($requested, $authId ? [(int) $authId] : []));
+        if (empty($ids)) {
+            return ['error' => 'You cannot delete your own account.', 'message' => ''];
+        }
+
+        Permission::whereIn('user_id', $ids)->delete();
+
+        try {
+            $deleted = User::whereIn('id', $ids)->delete();
+            if ($deleted > 0) {
+                return ['error' => null, 'message' => 'Selected users have been removed'];
+            }
+            return ['error' => 'Selected users could not be found or removed.', 'message' => ''];
+        } catch (\Throwable $e) {
+            User::whereIn('id', $ids)->update(['active' => 0]);
+            return ['error' => 'Selected users have linked records and were deactivated instead.', 'message' => ''];
+        }
     }
 }

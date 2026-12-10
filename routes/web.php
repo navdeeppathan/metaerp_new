@@ -42,6 +42,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/profile/2fa', [WebProfileController::class, 'toggle2fa'])->name('profile.2fa');
     Route::post('/profile/toggle-2fa', [WebProfileController::class, 'toggle2fa'])->name('profile.toggle-2fa');
     Route::post('/profile/signature', [WebProfileController::class, 'uploadSignature'])->name('profile.signature');
+    Route::post('/profile/shortcuts', [WebProfileController::class, 'updateShortcuts'])->name('profile.shortcuts');
 
     // Analytics Dashboard
     Route::middleware('permission:DASHBOARD|*,READ')->group(function () {
@@ -154,6 +155,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/users', [WebUserController::class, 'store'])->name('users.store');
         Route::post('/users/bulk-delete', [WebUserController::class, 'bulkDestroy'])->name('users.bulk-destroy');
         Route::put('/users/{id}', [WebUserController::class, 'update'])->whereNumber('id')->name('users.update');
+        Route::delete('/users/{id}', [WebUserController::class, 'destroy'])->whereNumber('id')->name('users.destroy');
         Route::post('/users/{id}/signature', [WebUserController::class, 'uploadSignature'])->whereNumber('id')->name('users.signature');
     });
 

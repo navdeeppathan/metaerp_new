@@ -3,11 +3,24 @@
     $colLabel = $label ?? 'Name';
     $thClass = $class ?? 'py-4 px-6 font-semibold text-slate-800 text-xs sm:text-sm';
     $canDelete = $allowed ?? true;
+    $hasSort = !empty($sortField);
+    $isSorted = $hasSort && (($currentSort ?? '') === $sortField);
+    $nextDir = ($isSorted && ($currentDir ?? 'asc') === 'asc') ? 'desc' : 'asc';
+    $sortHref = $hasSort ? request()->fullUrlWithQuery(['sort' => $sortField, 'dir' => $nextDir, 'page' => 1]) : '#';
 @endphp
 
 <th scope="col" class="{{ $thClass }} relative" x-data="{ bulkMenuOpen: false }">
     <template x-if="!{{ $varName }} || {{ $varName }}.length === 0">
-        <span>{{ $colLabel }}</span>
+        @if($hasSort)
+            <a href="{{ $sortHref }}" class="inline-flex items-center gap-1 group hover:text-indigo-600 transition-colors">
+                <span>{{ $colLabel }}</span>
+                <span class="material-icons text-sm leading-none {{ $isSorted ? 'text-indigo-600' : 'text-slate-400 opacity-0 group-hover:opacity-100' }} transition-opacity">
+                    {{ ($isSorted && ($currentDir ?? 'asc') === 'desc') ? 'arrow_downward' : 'arrow_upward' }}
+                </span>
+            </a>
+        @else
+            <span>{{ $colLabel }}</span>
+        @endif
     </template>
 
     <template x-if="{{ $varName }} && {{ $varName }}.length > 0">
@@ -28,7 +41,7 @@
                 class="absolute left-0 top-9 w-36 bg-white rounded-xl shadow-lg border border-slate-100 py-1.5 z-40"
             >
                 @if($canDelete)
-                    <form method="POST" action="{{ $action }}" class="m-0" @submit="if (!confirm('Remove selected items?')) { $event.preventDefault(); }">
+                    <form method="POST" action="{{ $action }}" class="m-0" @submit.prevent="bulkMenuOpen = false; window.confirmDelete($el, 'Do you want to delete?', 'Confirmation')">
                         @csrf
                         <template x-for="id in {{ $varName }}" :key="id">
                             <input type="hidden" name="ids[]" :value="id">

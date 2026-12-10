@@ -15,7 +15,7 @@
             <div class="relative w-72 sm:w-80">
                 <span class="material-icons-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-lg pointer-events-none">search</span>
                 <input type="text" 
-                       x-model="searchQuery"
+                       x-model.debounce.300ms="searchQuery"
                        placeholder="Search by code or contact" 
                        class="w-full bg-white border border-slate-200/90 rounded-full pl-11 pr-5 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 shadow-2xs transition">
             </div>

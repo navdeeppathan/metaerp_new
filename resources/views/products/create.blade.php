@@ -3,7 +3,7 @@
 @section('title', $product->exists ? $product->name : 'New Product')
 
 @section('content')
-<div class="space-y-4 max-w-7xl mx-auto pb-12">
+<div class="space-y-4 max-w-7xl mx-auto pb-12" x-data="productFormPage()">
     <!-- Back Link & Header -->
     <div>
         <a href="{{ route('products.index') }}" class="inline-flex items-center gap-1 text-slate-600 hover:text-slate-900 text-sm font-medium transition-colors mb-3">
@@ -41,7 +41,9 @@
                 <button
                     type="submit"
                     form="product-form"
-                    class="inline-flex items-center px-6 py-2 {{ $product->exists ? 'bg-slate-200 text-slate-700 hover:bg-[#4f46e5] hover:text-white' : 'bg-slate-200 text-slate-400 hover:bg-[#4f46e5] hover:text-white' }} text-sm font-semibold rounded-full shadow-xs transition-colors"
+                    :disabled="!canSave"
+                    :class="canSave ? 'bg-[#4f46e5] hover:bg-[#4338ca] text-white cursor-pointer' : 'bg-slate-200 text-slate-400 cursor-not-allowed'"
+                    class="inline-flex items-center px-6 py-2 text-sm font-semibold rounded-full shadow-xs transition-colors"
                 >
                     Save
                 </button>
@@ -82,6 +84,8 @@
             id="product-form"
             method="POST"
             action="{{ $product->exists ? route('products.update', $product->id) : route('products.store') }}"
+            @input="dirty = true"
+            @change="dirty = true"
             class="pt-6 space-y-6 max-w-4xl"
         >
             @csrf
@@ -95,6 +99,7 @@
                     type="text"
                     name="name"
                     id="name"
+                    x-model="name"
                     required
                     value="{{ old('name', $product->name) }}"
                     class="peer w-full px-3.5 py-3 rounded border border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-600 transition-colors"
@@ -129,6 +134,7 @@
                 <select
                     name="category"
                     id="category"
+                    x-model="category"
                     required
                     class="peer w-full px-3.5 py-3 rounded border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none transition-colors appearance-none cursor-pointer"
                 >
@@ -226,6 +232,7 @@
                     type="text"
                     name="uom"
                     id="uom"
+                    x-model="uom"
                     required
                     value="{{ old('uom', $product->unitOfMeasurement ?? $product->uom ?? 'MT') }}"
                     class="peer w-full px-3.5 py-3 rounded border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none transition-colors"
@@ -323,3 +330,23 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+function productFormPage() {
+    return {
+        isEdit: @json($product->exists),
+        dirty: false,
+        name: @json(old('name', $product->name ?? '')),
+        category: @json(old('category', $product->category ?? $product->productCategory ?? '')),
+        uom: @json(old('uom', $product->unitOfMeasurement ?? $product->uom ?? 'MT')),
+        get canSave() {
+            const valid = this.name.trim().length > 0 &&
+                          this.category.trim().length > 0 &&
+                          this.uom.trim().length > 0;
+            return this.isEdit ? (valid && this.dirty) : valid;
+        },
+    };
+}
+</script>
+@endpush

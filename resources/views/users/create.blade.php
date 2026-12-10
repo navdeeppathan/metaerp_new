@@ -5,7 +5,7 @@
 @section('content')
 <div class="max-w-7xl mx-auto space-y-4" x-data="userFormPage()">
 
-    <form action="{{ isset($user) ? route('users.update', $user->id) : route('users.store') }}" method="POST" enctype="multipart/form-data" id="userForm">
+    <form action="{{ isset($user) ? route('users.update', $user->id) : route('users.store') }}" method="POST" enctype="multipart/form-data" id="userForm" novalidate @submit="handleSubmit($event)">
         @csrf
         @if(isset($user))
             @method('PUT')
@@ -29,7 +29,16 @@
             </div>
 
             @fullAccess('USERS')
-            <div>
+            <div class="flex items-center gap-2">
+                @if(isset($user) && $user->id !== auth()->id())
+                    <button
+                        type="button"
+                        @click="window.confirmDelete(document.getElementById('deleteUserForm'), 'Do you want to delete?', 'Confirmation')"
+                        class="rounded-full px-5 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 shadow-xs transition-all cursor-pointer"
+                    >
+                        Remove
+                    </button>
+                @endif
                 <button
                     type="submit"
                     class="rounded-full px-6 py-2 text-xs font-semibold text-white bg-[#4f46e5] hover:bg-[#4338ca] shadow-xs transition-all cursor-pointer"
@@ -108,22 +117,28 @@
                 </div>
 
                 <!-- Field 1: Name * (Outlined Notch Style) -->
-                <div class="relative">
-                    <input
-                        type="text"
-                        name="name"
-                        id="name"
-                        x-model="name"
-                        required
-                        class="peer w-full px-3.5 py-3 rounded border border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-600 transition-colors"
-                        placeholder=" "
-                    />
-                    <label
-                        for="name"
-                        class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-indigo-600 pointer-events-none transition-all"
-                    >
-                        Name <span class="text-slate-400">*</span>
-                    </label>
+                <div>
+                    <div class="relative">
+                        <input
+                            type="text"
+                            name="name"
+                            id="name"
+                            x-model="name"
+                            @input="touch('name')"
+                            @blur="touch('name')"
+                            :class="errors.name ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-indigo-600 focus:ring-indigo-600'"
+                            class="peer w-full px-3.5 py-3 rounded border bg-white text-slate-800 text-sm focus:outline-none focus:ring-1 transition-colors"
+                            placeholder=" "
+                        />
+                        <label
+                            for="name"
+                            :class="errors.name ? 'text-red-500' : 'text-indigo-600'"
+                            class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal pointer-events-none transition-all"
+                        >
+                            Name <span class="text-slate-400">*</span>
+                        </label>
+                    </div>
+                    <p x-show="errors.name" x-text="errors.name" x-cloak class="text-xs text-red-500 mt-1"></p>
                 </div>
 
                 <!-- Field 2: Active Checkbox -->
@@ -143,62 +158,80 @@
                 </div>
 
                 <!-- Field 3: Display Name * (Outlined Notch Style) -->
-                <div class="relative">
-                    <input
-                        type="text"
-                        name="displayName"
-                        id="displayName"
-                        x-model="displayName"
-                        required
-                        class="peer w-full px-3.5 py-3 rounded border border-slate-300 bg-white text-slate-800 text-sm focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 transition-colors"
-                        placeholder=" "
-                    />
-                    <label
-                        for="displayName"
-                        class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                    >
-                        Display Name <span class="text-slate-400">*</span>
-                    </label>
+                <div>
+                    <div class="relative">
+                        <input
+                            type="text"
+                            name="displayName"
+                            id="displayName"
+                            x-model="displayName"
+                            @input="touch('displayName')"
+                            @blur="touch('displayName')"
+                            :class="errors.displayName ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-300 focus:border-indigo-600 focus:ring-indigo-600'"
+                            class="peer w-full px-3.5 py-3 rounded border bg-white text-slate-800 text-sm focus:outline-none focus:ring-1 transition-colors"
+                            placeholder=" "
+                        />
+                        <label
+                            for="displayName"
+                            :class="errors.displayName ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                            class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal pointer-events-none transition-all"
+                        >
+                            Display Name <span class="text-slate-400">*</span>
+                        </label>
+                    </div>
+                    <p x-show="errors.displayName" x-text="errors.displayName" x-cloak class="text-xs text-red-500 mt-1"></p>
                 </div>
 
                 <!-- Field 4: Occupation * (Outlined Notch Style) -->
-                <div class="relative">
-                    <input
-                        type="text"
-                        name="occupation"
-                        id="occupation"
-                        x-model="occupation"
-                        required
-                        class="peer w-full px-3.5 py-3 rounded border border-slate-300 bg-white text-slate-800 text-sm focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 transition-colors"
-                        placeholder=" "
-                    />
-                    <label
-                        for="occupation"
-                        class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                    >
-                        Occupation <span class="text-slate-400">*</span>
-                    </label>
+                <div>
+                    <div class="relative">
+                        <input
+                            type="text"
+                            name="occupation"
+                            id="occupation"
+                            x-model="occupation"
+                            @input="touch('occupation')"
+                            @blur="touch('occupation')"
+                            :class="errors.occupation ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-300 focus:border-indigo-600 focus:ring-indigo-600'"
+                            class="peer w-full px-3.5 py-3 rounded border bg-white text-slate-800 text-sm focus:outline-none focus:ring-1 transition-colors"
+                            placeholder=" "
+                        />
+                        <label
+                            for="occupation"
+                            :class="errors.occupation ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                            class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal pointer-events-none transition-all"
+                        >
+                            Occupation <span class="text-slate-400">*</span>
+                        </label>
+                    </div>
+                    <p x-show="errors.occupation" x-text="errors.occupation" x-cloak class="text-xs text-red-500 mt-1"></p>
                 </div>
 
                 <!-- Field 5: e-mail * & Domain Selector (2 Columns) -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <!-- e-mail Prefix -->
-                    <div class="relative">
-                        <input
-                            type="text"
-                            name="email_prefix"
-                            id="email_prefix"
-                            x-model="emailPrefix"
-                            required
-                            class="peer w-full px-3.5 py-3 rounded border border-slate-300 bg-white text-slate-800 text-sm focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 transition-colors"
-                            placeholder=" "
-                        />
-                        <label
-                            for="email_prefix"
-                            class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                        >
-                            e-mail <span class="text-slate-400">*</span>
-                        </label>
+                    <div>
+                        <div class="relative">
+                            <input
+                                type="text"
+                                name="email_prefix"
+                                id="email_prefix"
+                                x-model="emailPrefix"
+                                @input="touch('emailPrefix')"
+                                @blur="touch('emailPrefix')"
+                                :class="errors.emailPrefix ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-300 focus:border-indigo-600 focus:ring-indigo-600'"
+                                class="peer w-full px-3.5 py-3 rounded border bg-white text-slate-800 text-sm focus:outline-none focus:ring-1 transition-colors"
+                                placeholder=" "
+                            />
+                            <label
+                                for="email_prefix"
+                                :class="errors.emailPrefix ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                                class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal pointer-events-none transition-all"
+                            >
+                                e-mail <span class="text-slate-400">*</span>
+                            </label>
+                        </div>
+                        <p x-show="errors.emailPrefix" x-text="errors.emailPrefix" x-cloak class="text-xs text-red-500 mt-1"></p>
                     </div>
 
                     <!-- Domain Dropdown -->
@@ -237,41 +270,53 @@
                 </div>
 
                 <!-- Field 7: Password * (Outlined Notch Style with Light-Blue Tint) -->
-                <div class="relative">
-                    <input
-                        type="password"
-                        name="password"
-                        id="password"
-                        x-model="password"
-                        {{ isset($user) ? '' : 'required' }}
-                        class="peer w-full px-3.5 py-3 rounded border border-slate-300 bg-[#edf5ff] text-slate-800 text-sm focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 transition-colors"
-                        placeholder=" "
-                    />
-                    <label
-                        for="password"
-                        class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                    >
-                        Password <span class="text-slate-400">*</span>
-                    </label>
+                <div>
+                    <div class="relative">
+                        <input
+                            type="password"
+                            name="password"
+                            id="password"
+                            x-model="password"
+                            @input="touch('password'); if (touched.passwordConfirmation || passwordConfirmation.length > 0) validateField('passwordConfirmation');"
+                            @blur="touch('password')"
+                            :class="errors.password ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-300 focus:border-indigo-600 focus:ring-indigo-600'"
+                            class="peer w-full px-3.5 py-3 rounded border bg-[#edf5ff] text-slate-800 text-sm focus:outline-none focus:ring-1 transition-colors"
+                            placeholder=" "
+                        />
+                        <label
+                            for="password"
+                            :class="errors.password ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                            class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal pointer-events-none transition-all"
+                        >
+                            Password <span class="text-slate-400">*</span>
+                        </label>
+                    </div>
+                    <p x-show="errors.password" x-text="errors.password" x-cloak class="text-xs text-red-500 mt-1"></p>
                 </div>
 
                 <!-- Field 8: Password Confirmation * (Outlined Notch Style) -->
-                <div class="relative">
-                    <input
-                        type="password"
-                        name="password_confirmation"
-                        id="passwordConfirmation"
-                        x-model="passwordConfirmation"
-                        {{ isset($user) ? '' : 'required' }}
-                        class="peer w-full px-3.5 py-3 rounded border border-slate-300 bg-white text-slate-800 text-sm focus:outline-none focus:border-indigo-600 focus:ring-1 focus:ring-indigo-600 transition-colors"
-                        placeholder=" "
-                    />
-                    <label
-                        for="passwordConfirmation"
-                        class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                    >
-                        Password Confirmation <span class="text-slate-400">*</span>
-                    </label>
+                <div>
+                    <div class="relative">
+                        <input
+                            type="password"
+                            name="password_confirmation"
+                            id="passwordConfirmation"
+                            x-model="passwordConfirmation"
+                            @input="touch('passwordConfirmation')"
+                            @blur="touch('passwordConfirmation')"
+                            :class="errors.passwordConfirmation ? 'border-red-500 focus:border-red-500 focus:ring-red-500' : 'border-slate-300 focus:border-indigo-600 focus:ring-indigo-600'"
+                            class="peer w-full px-3.5 py-3 rounded border bg-white text-slate-800 text-sm focus:outline-none focus:ring-1 transition-colors"
+                            placeholder=" "
+                        />
+                        <label
+                            for="passwordConfirmation"
+                            :class="errors.passwordConfirmation ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                            class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal pointer-events-none transition-all"
+                        >
+                            Password Confirmation <span class="text-slate-400">*</span>
+                        </label>
+                    </div>
+                    <p x-show="errors.passwordConfirmation" x-text="errors.passwordConfirmation" x-cloak class="text-xs text-red-500 mt-1"></p>
                 </div>
             </div>
 
@@ -371,6 +416,13 @@
             </div>
         </div>
     </form>
+
+    @if(isset($user) && $user->id !== auth()->id())
+        <form id="deleteUserForm" action="{{ route('users.destroy', $user->id) }}" method="POST" class="hidden">
+            @csrf
+            @method('DELETE')
+        </form>
+    @endif
 </div>
 @endsection
 
@@ -409,6 +461,9 @@ function userFormPage() {
         removePhoto: false,
         password: '',
         passwordConfirmation: '',
+        isEdit: @json($isEditMode),
+        touched: {},
+        errors: {},
         selectedCompanyId: '',
         selectedCompanyName: '',
         selectedAccessGroupId: '',
@@ -446,11 +501,82 @@ function userFormPage() {
             const input = document.getElementById('user-photo-input');
             if (input) input.value = '';
         },
+        touch(field) {
+            this.touched[field] = true;
+            this.validateField(field);
+        },
+        validateField(field) {
+            if (field === 'name') {
+                const v = (this.name || '').trim();
+                if (!v) this.errors.name = 'You must enter an user name';
+                else if (v.length < 5) this.errors.name = 'The user name must be at least 5 characters';
+                else delete this.errors.name;
+            } else if (field === 'displayName') {
+                const v = (this.displayName || '').trim();
+                if (!v) this.errors.displayName = 'You must enter a display name';
+                else delete this.errors.displayName;
+            } else if (field === 'occupation') {
+                const v = (this.occupation || '').trim();
+                if (!v) this.errors.occupation = 'You must enter an occupation';
+                else if (v.length < 4) this.errors.occupation = 'The occupation must be at least 4 characters';
+                else delete this.errors.occupation;
+            } else if (field === 'emailPrefix') {
+                const v = (this.emailPrefix || '').trim();
+                if (!this.isEdit && !v) this.errors.emailPrefix = 'You must enter an e-mail';
+                else delete this.errors.emailPrefix;
+            } else if (field === 'password') {
+                const v = this.password || '';
+                if (!this.isEdit && !v) this.errors.password = 'You must enter a password';
+                else if (v.length > 0 && v.length < 5) this.errors.password = 'The password must be at least 5 characters';
+                else delete this.errors.password;
+            } else if (field === 'passwordConfirmation') {
+                const v = this.passwordConfirmation || '';
+                const p = this.password || '';
+                if (!this.isEdit && !v) this.errors.passwordConfirmation = 'Please retype your password.';
+                else if ((p.length > 0 || v.length > 0 || !this.isEdit) && v !== p) this.errors.passwordConfirmation = 'Passwords must match';
+                else delete this.errors.passwordConfirmation;
+            }
+        },
+        validateAll() {
+            const fields = ['name', 'displayName', 'occupation', 'emailPrefix', 'password', 'passwordConfirmation'];
+            fields.forEach((f) => {
+                this.touched[f] = true;
+                this.validateField(f);
+            });
+            return Object.keys(this.errors).length === 0;
+        },
         get isFormValid() {
-            return this.name.trim().length > 0 &&
-                   this.displayName.trim().length > 0 &&
-                   this.occupation.trim().length > 0 &&
-                   (this.emailPrefix.trim().length > 0 || @json($isEditMode));
+            const nameOk = (this.name || '').trim().length >= 5;
+            const displayOk = (this.displayName || '').trim().length > 0;
+            const occOk = (this.occupation || '').trim().length >= 4;
+            const emailOk = this.isEdit || (this.emailPrefix || '').trim().length > 0;
+            const passOk = this.isEdit ? ((this.password || '').length === 0 || (this.password || '').length >= 5) : (this.password || '').length >= 5;
+            const confirmOk = this.isEdit ? ((this.password || '') === (this.passwordConfirmation || '')) : ((this.passwordConfirmation || '') === (this.password || '') && (this.passwordConfirmation || '').length > 0);
+            return nameOk && displayOk && occOk && emailOk && passOk && confirmOk;
+        },
+        handleSubmit(event) {
+            if (!this.validateAll()) {
+                event.preventDefault();
+                this.activeTab = 'user-info';
+                const fieldMap = {
+                    name: 'name',
+                    displayName: 'displayName',
+                    occupation: 'occupation',
+                    emailPrefix: 'email_prefix',
+                    password: 'password',
+                    passwordConfirmation: 'passwordConfirmation',
+                };
+                const firstKey = Object.keys(fieldMap).find((k) => this.errors[k]);
+                this.$nextTick(() => {
+                    if (firstKey) {
+                        const el = document.getElementById(fieldMap[firstKey]);
+                        if (el) el.focus();
+                    }
+                    if (firstKey && window.showToast) {
+                        window.showToast(this.errors[firstKey], 'error');
+                    }
+                });
+            }
         },
     };
 }

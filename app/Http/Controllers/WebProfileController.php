@@ -186,4 +186,27 @@ class WebProfileController extends Controller
         }
         return 'image/jpeg';
     }
+
+    public function updateShortcuts(Request $request)
+    {
+        $userId = Auth::id();
+        $shortcuts = array_values(array_unique(array_filter(array_map('strval', (array) $request->input('shortcuts', [])))));
+
+        $path = storage_path('app/user_shortcuts.json');
+        $all = [];
+        if (file_exists($path)) {
+            $decoded = json_decode((string) file_get_contents($path), true);
+            if (is_array($decoded)) {
+                $all = $decoded;
+            }
+        }
+        $all[(string) $userId] = $shortcuts;
+        file_put_contents($path, json_encode($all, JSON_PRETTY_PRINT));
+
+        return response()->json([
+            'success' => true,
+            'message' => 'User data saved with api',
+            'shortcuts' => $shortcuts,
+        ]);
+    }
 }

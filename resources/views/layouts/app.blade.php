@@ -555,12 +555,74 @@
                         title="Expand Sidebar">
                     <span class="material-icons-outlined text-xl leading-none">menu</span>
                 </button>
-                <!-- Amber Star Favorite Icon -->
-                <button type="button" class="w-8 h-8 flex items-center justify-center text-amber-500 hover:text-amber-600 focus:outline-none transition-transform active:scale-95 cursor-pointer" title="Favorite">
-                    <svg class="w-5 h-5 fill-current text-amber-500" viewBox="0 0 24 24">
-                        <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/>
-                    </svg>
-                </button>
+                <!-- Navigation Shortcuts: Pinned Icons + Amber Star Button + Popover -->
+                <div class="relative flex items-center gap-1" x-data="headerShortcuts()" @click.away="closeMenu()">
+                    <!-- Pinned Shortcut Icons (Left of Star, matching FuseShortcuts) -->
+                    <template x-for="item in shortcutItems" :key="'pinned-' + item.id">
+                        <a :href="item.url"
+                           :title="item.title"
+                           class="w-9 h-9 rounded-full flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors">
+                            <span class="material-icons-outlined text-[20px] leading-none" x-text="item.icon"></span>
+                        </a>
+                    </template>
+
+                    <!-- Amber Star Favorite Icon -->
+                    <button type="button"
+                            @click="toggleMenu()"
+                            class="w-9 h-9 rounded-full flex items-center justify-center text-amber-500 hover:text-amber-600 hover:bg-amber-50/60 focus:outline-none transition-all active:scale-95 cursor-pointer"
+                            title="Click to add/remove shortcut">
+                        <svg class="w-5 h-5 fill-current text-amber-500" viewBox="0 0 24 24">
+                            <path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/>
+                        </svg>
+                    </button>
+
+                    <!-- Shortcuts Popover Menu -->
+                    <div x-show="menuOpen"
+                         x-cloak
+                         x-transition:enter="transition ease-out duration-150"
+                         x-transition:enter-start="opacity-0 scale-95"
+                         x-transition:enter-end="opacity-100 scale-100"
+                         x-transition:leave="transition ease-in duration-100"
+                         x-transition:leave-start="opacity-100 scale-100"
+                         x-transition:leave-end="opacity-0 scale-95"
+                         class="absolute left-0 top-11 w-[272px] bg-white rounded-md shadow-xl border border-slate-200/80 z-50 overflow-hidden">
+                        <div class="px-4 py-3 border-b border-slate-100">
+                            <input type="text"
+                                   x-ref="shortcutSearchInput"
+                                   x-model.debounce.250ms="searchText"
+                                   @keydown.escape="closeMenu()"
+                                   placeholder="Search for an app or page"
+                                   class="w-full text-sm text-slate-800 placeholder-slate-400 bg-transparent border-0 p-0 focus:outline-none focus:ring-0">
+                        </div>
+
+                        <div class="max-h-[380px] overflow-y-auto py-1">
+                            <template x-for="item in displayedItems" :key="'menu-' + item.id">
+                                <a :href="item.url"
+                                   class="flex items-center justify-between px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-100/80 transition-colors">
+                                    <div class="flex items-center gap-3 min-w-0">
+                                        <span class="material-icons-outlined text-[20px] text-slate-500 shrink-0" x-text="item.icon"></span>
+                                        <span class="truncate font-normal text-slate-800" x-text="item.title"></span>
+                                    </div>
+                                    <button type="button"
+                                            @click.prevent.stop="toggleShortcut(item.id)"
+                                            class="p-1 rounded-full hover:bg-slate-200/70 transition-colors cursor-pointer shrink-0"
+                                            :title="isPinned(item.id) ? 'Remove shortcut' : 'Add shortcut'">
+                                        <template x-if="isPinned(item.id)">
+                                            <span class="material-icons text-[20px] text-slate-500 leading-none">star</span>
+                                        </template>
+                                        <template x-if="!isPinned(item.id)">
+                                            <span class="material-icons-outlined text-[20px] text-slate-500 leading-none">star_border</span>
+                                        </template>
+                                    </button>
+                                </a>
+                            </template>
+
+                            <template x-if="searchText.trim().length > 0 && displayedItems.length === 0">
+                                <div class="px-4 py-3 text-sm text-slate-400">No results..</div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <!-- Right Side: Fullscreen, Search, User Avatar (Matching Screenshot Exactly) -->
@@ -975,6 +1037,114 @@
             window.dispatchEvent(new CustomEvent('hide-loader'));
         };
 
+        // Navigation Shortcuts Controller (Exact React FuseShortcuts)
+        @php
+            $shortcutUser = Auth::user();
+            $canPerm = function (?string $module) use ($shortcutUser): bool {
+                if (!$module || $module === '*') return true;
+                return $shortcutUser && $shortcutUser->hasPermission($module, 'READ');
+            };
+            $navShortcutsCatalog = [];
+            $candidates = [
+                ['id' => 'example-component', 'title' => 'Home', 'icon' => 'home', 'url' => route('home'), 'perm' => '*'],
+                ['id' => 'dashboard-component', 'title' => 'Dashboard', 'icon' => 'speed', 'url' => route('dashboards.analytics'), 'perm' => 'DASHBOARD'],
+                ['id' => 'users-component', 'title' => 'Users', 'icon' => 'people_outline', 'url' => route('users.index'), 'perm' => 'USERS'],
+                ['id' => 'product-component', 'title' => 'Products', 'icon' => 'inventory_2', 'url' => route('products.index'), 'perm' => 'PRODUCT'],
+                ['id' => 'companies-component', 'title' => 'Meta Group', 'icon' => 'business', 'url' => route('companies.index'), 'perm' => 'COMPANY'],
+                ['id' => 'contacts-component', 'title' => 'Contacts', 'icon' => 'groups', 'url' => route('contacts.index'), 'perm' => 'CONTACT'],
+                ['id' => 'apps.offers', 'title' => 'Offers', 'icon' => 'request_quote', 'url' => route('offers.index'), 'perm' => 'OFFER'],
+                ['id' => 'apps-find-contracts', 'title' => 'Find Contracts', 'icon' => 'find_in_page', 'url' => route('contracts.search'), 'perm' => 'CONTRACT'],
+                ['id' => 'apps.scrumboard', 'title' => 'Contracts', 'icon' => 'article', 'url' => route('contracts.board', ['boardId' => 2]), 'perm' => 'CONTRACT'],
+                ['id' => 'apps.detachedNotes', 'title' => 'Detached Notes', 'icon' => 'description', 'url' => route('detached-notes.index'), 'perm' => 'CONTRACT'],
+                ['id' => 'access-group-component', 'title' => 'Access Control', 'icon' => 'fingerprint', 'url' => route('accessgroups.index'), 'perm' => 'ACCESS_CONTROL'],
+                ['id' => 'systemSettings.template', 'title' => 'Templates', 'icon' => 'people_outline', 'url' => route('templates.index'), 'perm' => 'TEMPLATE'],
+                ['id' => 'systemSettings.country', 'title' => 'Countries', 'icon' => 'public', 'url' => route('settings.countries'), 'perm' => 'SYSTEM_SETTINGS'],
+                ['id' => 'systemSettings.companyType', 'title' => 'Company type', 'icon' => 'apartment', 'url' => route('settings.companyTypes'), 'perm' => 'SYSTEM_SETTINGS'],
+                ['id' => 'systemSettings.creditDebitType', 'title' => 'Credit/Debit Type', 'icon' => 'confirmation_number', 'url' => route('settings.creditDebitTypes'), 'perm' => 'SYSTEM_SETTINGS'],
+                ['id' => 'systemSettings.currency', 'title' => 'Currencies', 'icon' => 'attach_money', 'url' => route('settings.currencies'), 'perm' => 'SYSTEM_SETTINGS'],
+                ['id' => 'systemSettings.department', 'title' => 'Departments', 'icon' => 'apartment', 'url' => route('settings.departments'), 'perm' => 'SYSTEM_SETTINGS'],
+                ['id' => 'systemSettings.packType', 'title' => 'Pack Type', 'icon' => 'inventory_2', 'url' => route('settings.packTypes'), 'perm' => 'SYSTEM_SETTINGS'],
+                ['id' => 'systemSettings.paymentType', 'title' => 'Payment Type', 'icon' => 'payments', 'url' => route('settings.paymentTypes'), 'perm' => 'SYSTEM_SETTINGS'],
+                ['id' => 'systemSettings.paymentTermsType', 'title' => 'Payment Terms Type', 'icon' => 'receipt_long', 'url' => route('settings.paymentTerms'), 'perm' => 'SYSTEM_SETTINGS'],
+            ];
+            foreach ($candidates as $cand) {
+                if ($canPerm($cand['perm'])) {
+                    $navShortcutsCatalog[] = ['id' => $cand['id'], 'title' => $cand['title'], 'icon' => $cand['icon'], 'url' => $cand['url']];
+                }
+            }
+            $savedShortcuts = [];
+            $shortcutsFile = storage_path('app/user_shortcuts.json');
+            if ($shortcutUser && file_exists($shortcutsFile)) {
+                $allShortcuts = json_decode((string) file_get_contents($shortcutsFile), true);
+                if (is_array($allShortcuts) && isset($allShortcuts[(string) $shortcutUser->id]) && is_array($allShortcuts[(string) $shortcutUser->id])) {
+                    $savedShortcuts = $allShortcuts[(string) $shortcutUser->id];
+                }
+            }
+        @endphp
+        function headerShortcuts() {
+            return {
+                menuOpen: false,
+                searchText: '',
+                navigation: @json($navShortcutsCatalog),
+                shortcuts: @json($savedShortcuts),
+                get shortcutItems() {
+                    return this.shortcuts
+                        .map(id => this.navigation.find(item => item.id === id))
+                        .filter(Boolean);
+                },
+                get displayedItems() {
+                    const q = (this.searchText || '').trim().toLowerCase();
+                    if (q.length > 0) {
+                        return this.navigation.filter(item => item.title.toLowerCase().includes(q));
+                    }
+                    return this.shortcutItems;
+                },
+                isPinned(id) {
+                    return this.shortcuts.includes(id);
+                },
+                toggleMenu() {
+                    this.menuOpen = !this.menuOpen;
+                    if (this.menuOpen) {
+                        this.$nextTick(() => {
+                            if (this.$refs.shortcutSearchInput) {
+                                this.$refs.shortcutSearchInput.focus();
+                            }
+                        });
+                    } else {
+                        this.searchText = '';
+                    }
+                },
+                closeMenu() {
+                    this.menuOpen = false;
+                    this.searchText = '';
+                },
+                async toggleShortcut(id) {
+                    if (this.shortcuts.includes(id)) {
+                        this.shortcuts = this.shortcuts.filter(s => s !== id);
+                    } else {
+                        this.shortcuts = [...this.shortcuts, id];
+                    }
+                    try {
+                        const res = await fetch(@json(route('profile.shortcuts')), {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                            },
+                            body: JSON.stringify({ shortcuts: this.shortcuts }),
+                        });
+                        const data = await res.json();
+                        if (res.ok && data.success && window.showToast) {
+                            window.showToast(data.message || 'User data saved with api', 'success');
+                        }
+                    } catch (e) {
+                        console.error('Failed to save shortcuts', e);
+                    }
+                },
+            };
+        }
+
         // Global Header Search Controller (Matching FuseSearch Full Variant)
         function headerSearch() {
             return {
@@ -1069,6 +1239,91 @@
                 return false;
             }
         }, true);
+
+        // Global debounced live search for all table index search bars
+        (function initGlobalDebouncedSearch() {
+            const searchInputs = document.querySelectorAll('main form input[name="q"], main form input[name="search"]');
+            searchInputs.forEach(function(input) {
+                const form = input.closest('form');
+                if (!form) return;
+                const method = (form.getAttribute('method') || 'GET').toUpperCase();
+                if (method !== 'GET') return;
+
+                let debounceTimer = null;
+                let activeController = null;
+
+                const runLiveSearch = async function() {
+                    const mainEl = document.querySelector('main');
+                    const currentCard = mainEl ? Array.from(mainEl.querySelectorAll('.bg-white.rounded-xl')).find(el => el.querySelector('table')) : null;
+                    if (!currentCard) {
+                        form.submit();
+                        return;
+                    }
+
+                    const baseUrl = form.getAttribute('action') || window.location.pathname;
+                    const url = new URL(baseUrl, window.location.origin);
+                    const params = new URLSearchParams(new FormData(form));
+                    params.delete('page');
+                    for (const [key, val] of Array.from(params.entries())) {
+                        if (String(val).trim() === '') {
+                            params.delete(key);
+                        }
+                    }
+                    url.search = params.toString();
+
+                    if (activeController) {
+                        activeController.abort();
+                    }
+                    activeController = new AbortController();
+
+                    try {
+                        const res = await fetch(url.toString(), {
+                            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                            signal: activeController.signal,
+                        });
+                        if (!res.ok) return;
+                        const html = await res.text();
+                        const doc = new DOMParser().parseFromString(html, 'text/html');
+                        const freshMain = doc.querySelector('main');
+                        const freshCard = freshMain ? Array.from(freshMain.querySelectorAll('.bg-white.rounded-xl')).find(el => el.querySelector('table')) : null;
+                        if (!freshCard) return;
+
+                        currentCard.innerHTML = freshCard.innerHTML;
+                        window.history.replaceState({}, '', url.toString());
+
+                        const scopeEl = currentCard.closest('[x-data]');
+                        if (scopeEl && window.Alpine && typeof window.Alpine.$data === 'function') {
+                            const data = window.Alpine.$data(scopeEl);
+                            if (data) {
+                                if (Array.isArray(data.selected)) data.selected = [];
+                                if (Array.isArray(data.selectedItems)) data.selectedItems = [];
+                                if ('selectAll' in data) data.selectAll = false;
+                                if ('selectedAll' in data) data.selectedAll = false;
+                            }
+                        }
+                    } catch (err) {
+                        if (err.name !== 'AbortError') {
+                            console.error('Live search error:', err);
+                        }
+                    }
+                };
+
+                input.addEventListener('input', function() {
+                    clearTimeout(debounceTimer);
+                    debounceTimer = setTimeout(runLiveSearch, 300);
+                });
+
+                form.addEventListener('submit', function(e) {
+                    const mainEl = document.querySelector('main');
+                    const currentCard = mainEl ? Array.from(mainEl.querySelectorAll('.bg-white.rounded-xl')).find(el => el.querySelector('table')) : null;
+                    if (currentCard) {
+                        e.preventDefault();
+                        clearTimeout(debounceTimer);
+                        runLiveSearch();
+                    }
+                });
+            });
+        })();
     </script>
 </body>
 </html>
