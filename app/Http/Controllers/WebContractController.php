@@ -695,6 +695,56 @@ class WebContractController extends Controller
             $type = 'SELL';
         }
 
+        $rules = [];
+        $messages = [];
+        if (in_array($type, ['BUY', 'BUY_AND_SELL'])) {
+            $rules = array_merge($rules, [
+                'buying_meta_company_id' => 'required_without:meta_company_id|nullable|exists:companies,id',
+                'buying_country_of_origin_id' => 'required_without:country_id|nullable|exists:countries,id',
+                'buying_contact_id' => 'required_without:contact_id|nullable|exists:contacts,id',
+                'buying_currency_id' => 'required_without:currency_id|nullable|exists:currency,id',
+                'buying_incoterms' => 'required_without:incoterms|nullable|string',
+                'buying_payment_type_id' => 'required_without:payment_type_id|nullable|exists:payment_type,id',
+                'buying_payment_terms_type_id' => 'required_without:payment_terms_type_id|nullable|exists:payment_terms_type,id',
+                'buying_payment_terms' => 'required_without:payment_terms|nullable|string',
+            ]);
+            $messages = array_merge($messages, [
+                'buying_meta_company_id.required_without' => 'Buying: Meta Company is required',
+                'buying_country_of_origin_id.required_without' => 'Buying: Country of origin is required',
+                'buying_contact_id.required_without' => 'Buying: Contact Name is required',
+                'buying_currency_id.required_without' => 'Buying: Currency is required',
+                'buying_incoterms.required_without' => 'Buying: Incoterms is required',
+                'buying_payment_type_id.required_without' => 'Buying: Payment type is required',
+                'buying_payment_terms_type_id.required_without' => 'Buying: Payment Terms type is required',
+                'buying_payment_terms.required_without' => 'Buying: Payment Terms is required',
+            ]);
+        }
+        if (in_array($type, ['SELL', 'BUY_AND_SELL'])) {
+            $rules = array_merge($rules, [
+                'selling_meta_company_id' => 'required_without:meta_company_id|nullable|exists:companies,id',
+                'selling_country_of_origin_id' => 'required_without:country_id|nullable|exists:countries,id',
+                'selling_contact_id' => 'required_without:contact_id|nullable|exists:contacts,id',
+                'selling_currency_id' => 'required_without:currency_id|nullable|exists:currency,id',
+                'selling_incoterms' => 'required_without:incoterms|nullable|string',
+                'selling_payment_type_id' => 'required_without:payment_type_id|nullable|exists:payment_type,id',
+                'selling_payment_terms_type_id' => 'required_without:payment_terms_type_id|nullable|exists:payment_terms_type,id',
+                'selling_payment_terms' => 'required_without:payment_terms|nullable|string',
+            ]);
+            $messages = array_merge($messages, [
+                'selling_meta_company_id.required_without' => 'Selling: Meta Company is required',
+                'selling_country_of_origin_id.required_without' => 'Selling: Country of origin is required',
+                'selling_contact_id.required_without' => 'Selling: Contact Name is required',
+                'selling_currency_id.required_without' => 'Selling: Currency is required',
+                'selling_incoterms.required_without' => 'Selling: Incoterms is required',
+                'selling_payment_type_id.required_without' => 'Selling: Payment type is required',
+                'selling_payment_terms_type_id.required_without' => 'Selling: Payment Terms type is required',
+                'selling_payment_terms.required_without' => 'Selling: Payment Terms is required',
+            ]);
+        }
+        if (!empty($rules)) {
+            $request->validate($rules, $messages);
+        }
+
         $firstStage = Stage::where('model_id', $request->input('model_id', 1))->orderBy('position')->first();
 
         // Parse due_date
@@ -710,16 +760,15 @@ class WebContractController extends Controller
 
         // 1. Process Buying from deal (Purchase) if BUY or BUY_AND_SELL
         if (in_array($type, ['BUY', 'BUY_AND_SELL'])) {
-            $buyingCompanyId = $request->input('buying_meta_company_id') ?: $request->input('meta_company_id') ?: Company::first()?->id;
-            $buyingContactId = $request->input('buying_contact_id') ?: $request->input('contact_id') ?: Contact::first()?->id;
-            $buyingContact = Contact::with(['addresses', 'representatives'])->find($buyingContactId);
+            $buyingCompanyId = $request->input('buying_meta_company_id') ?: $request->input('meta_company_id');
+            $buyingContactId = $request->input('buying_contact_id') ?: $request->input('contact_id');
 
-            $buyingAddressId = $request->input('buying_contact_address_id') ?: $request->input('contact_address_id') ?: $buyingContact?->addresses?->first()?->id;
-            $buyingRepId = $request->input('buying_contact_person_id') ?: $request->input('contact_person_id') ?: $buyingContact?->representatives?->first()?->id;
-            $buyingCollectionAddressId = $request->input('buying_collection_address_id') ?: $request->input('collection_address_id') ?: $buyingAddressId;
+            $buyingAddressId = $request->input('buying_contact_address_id') ?: $request->input('contact_address_id');
+            $buyingRepId = $request->input('buying_contact_person_id') ?: $request->input('contact_person_id');
+            $buyingCollectionAddressId = $request->input('buying_collection_address_id') ?: $request->input('collection_address_id');
             $buyingBankAccountId = $request->input('buying_payment_bank_account_id') ?: $request->input('payment_bank_account_id');
-            $buyingCurrencyId = $request->input('buying_currency_id') ?: $request->input('currency_id') ?: Currency::first()?->id;
-            $buyingCountryId = $request->input('buying_country_of_origin_id') ?: $request->input('country_id') ?: Country::first()?->id;
+            $buyingCurrencyId = $request->input('buying_currency_id') ?: $request->input('currency_id');
+            $buyingCountryId = $request->input('buying_country_of_origin_id') ?: $request->input('country_id');
 
             $buyingPaymentDate = null;
             if ($request->filled('buying_payment_date') || $request->filled('payment_date')) {
@@ -737,11 +786,11 @@ class WebContractController extends Controller
                 'currency_id' => $buyingCurrencyId,
                 'country_of_origin_id' => $buyingCountryId,
                 'dollar_convertion_rate' => (float) ($request->input('buying_dollar_conversion') ?: $request->input('dollar_conversion') ?: 1.0),
-                'incoterms' => $request->input('buying_incoterms') ?: $request->input('incoterms') ?: 'CIF JEDDAH',
+                'incoterms' => $request->input('buying_incoterms') ?: $request->input('incoterms'),
                 'external_order_number' => $request->input('buying_customer_order_number') ?: $request->input('customer_order_number'),
                 'payment_type_id' => $request->input('buying_payment_type_id') ?: $request->input('payment_type_id'),
                 'payment_terms_type_id' => $request->input('buying_payment_terms_type_id') ?: $request->input('payment_terms_type_id'),
-                'payment_terms' => $request->input('buying_payment_terms') ?: $request->input('payment_terms') ?: '100%',
+                'payment_terms' => $request->input('buying_payment_terms') ?: $request->input('payment_terms'),
                 'advanced_payment' => $request->input('buying_advanced_payment') ? (float) $request->input('buying_advanced_payment') : null,
                 'notes' => $request->input('buying_notes') ?: $request->input('notes'),
                 'payment_date' => $buyingPaymentDate,
@@ -770,7 +819,7 @@ class WebContractController extends Controller
                     $purchaseDeal->products()->attach($dealProduct->id);
                 }
             } else {
-                $productId = $request->input('product_id') ?: Product::first()?->id;
+                $productId = $request->input('product_id');
                 $quantity = (float) ($request->input('quantity') ?: 0);
                 $unitPrice = (float) ($request->input('unit_price') ?: 0);
                 if ($productId) {
@@ -791,16 +840,15 @@ class WebContractController extends Controller
 
         // 2. Process Selling to deal (Sale) if SELL or BUY_AND_SELL
         if (in_array($type, ['SELL', 'BUY_AND_SELL'])) {
-            $sellingCompanyId = $request->input('selling_meta_company_id') ?: $request->input('meta_company_id') ?: Company::first()?->id;
-            $sellingContactId = $request->input('selling_contact_id') ?: $request->input('contact_id') ?: Contact::first()?->id;
-            $sellingContact = Contact::with(['addresses', 'representatives'])->find($sellingContactId);
+            $sellingCompanyId = $request->input('selling_meta_company_id') ?: $request->input('meta_company_id');
+            $sellingContactId = $request->input('selling_contact_id') ?: $request->input('contact_id');
 
-            $sellingAddressId = $request->input('selling_contact_address_id') ?: $request->input('contact_address_id') ?: $sellingContact?->addresses?->first()?->id;
-            $sellingRepId = $request->input('selling_contact_person_id') ?: $request->input('contact_person_id') ?: $sellingContact?->representatives?->first()?->id;
-            $sellingShippingAddressId = $request->input('selling_shipping_address_id') ?: $request->input('shipping_address_id') ?: $sellingAddressId;
+            $sellingAddressId = $request->input('selling_contact_address_id') ?: $request->input('contact_address_id');
+            $sellingRepId = $request->input('selling_contact_person_id') ?: $request->input('contact_person_id');
+            $sellingShippingAddressId = $request->input('selling_shipping_address_id') ?: $request->input('shipping_address_id');
             $sellingBankAccountId = $request->input('selling_payment_bank_account_id') ?: $request->input('payment_bank_account_id');
-            $sellingCurrencyId = $request->input('selling_currency_id') ?: $request->input('currency_id') ?: Currency::first()?->id;
-            $sellingCountryId = $request->input('selling_country_of_origin_id') ?: $request->input('country_id') ?: Country::first()?->id;
+            $sellingCurrencyId = $request->input('selling_currency_id') ?: $request->input('currency_id');
+            $sellingCountryId = $request->input('selling_country_of_origin_id') ?: $request->input('country_id');
 
             $sellingPaymentDate = null;
             if ($request->filled('selling_payment_date')) {
@@ -817,11 +865,11 @@ class WebContractController extends Controller
                 'currency_id' => $sellingCurrencyId,
                 'country_of_origin_id' => $sellingCountryId,
                 'dollar_convertion_rate' => (float) ($request->input('selling_dollar_conversion') ?: 1.0),
-                'incoterms' => $request->input('selling_incoterms') ?: 'CIF JEDDAH',
+                'incoterms' => $request->input('selling_incoterms'),
                 'external_order_number' => $request->input('selling_customer_order_number'),
                 'payment_type_id' => $request->input('selling_payment_type_id') ?: $request->input('payment_type_id'),
                 'payment_terms_type_id' => $request->input('selling_payment_terms_type_id') ?: $request->input('payment_terms_type_id'),
-                'payment_terms' => $request->input('selling_payment_terms') ?: '100%',
+                'payment_terms' => $request->input('selling_payment_terms'),
                 'advanced_payment' => $request->input('selling_advanced_payment') ? (float) $request->input('selling_advanced_payment') : null,
                 'notes' => $request->input('selling_notes'),
                 'payment_date' => $sellingPaymentDate,
@@ -850,7 +898,7 @@ class WebContractController extends Controller
                     $saleDeal->products()->attach($dealProduct->id);
                 }
             } elseif ($type === 'SELL') {
-                $productId = $request->input('product_id') ?: Product::first()?->id;
+                $productId = $request->input('product_id');
                 $quantity = (float) ($request->input('quantity') ?: 0);
                 $unitPrice = (float) ($request->input('unit_price') ?: 0);
                 if ($productId) {

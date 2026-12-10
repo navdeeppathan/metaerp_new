@@ -1299,8 +1299,9 @@
                         <select name="{{ $tabKey }}[currency_id]" 
                                 @change="dealCurrencies['{{ $tabKey }}'] = $event.target.value"
                                 class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                            <option value="">Select currency</option>
                             @foreach($currencies as $curr)
-                                <option value="{{ $curr->id }}" {{ ($curDeal?->currency_id == $curr->id || (!$curDeal && $curr->description == 'USD')) ? 'selected' : '' }}>
+                                <option value="{{ $curr->id }}" {{ $curDeal?->currency_id == $curr->id ? 'selected' : '' }}>
                                     {{ $curr->description ?? $curr->name }}
                                 </option>
                             @endforeach

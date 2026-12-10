@@ -474,10 +474,10 @@
             @endif
 
             <!-- Divider Line -->
-            <div class="border-b border-slate-200 pt-6"></div>
+            <div x-show="offerType !== ''" x-cloak class="border-b border-slate-200 pt-6"></div>
 
             <!-- Deal Details Section: Meta Company & Agree/Disagree Date (Image 3 & 4) -->
-            <div class="space-y-6 pt-2">
+            <div x-show="offerType !== ''" x-cloak class="space-y-6 pt-2">
                 <!-- Row 1: Meta Company * & Agree or Disagree Date -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <!-- Meta Company * -->

@@ -249,7 +249,7 @@
             
             <div class="inline-block w-full max-w-6xl my-8 overflow-hidden text-left align-middle transition-all transform bg-white rounded-2xl shadow-2xl border border-slate-200">
                 
-                <form action="{{ route('contracts.store') }}" method="POST">
+                <form id="newContractForm" action="{{ route('contracts.store') }}" method="POST" novalidate @submit="validateNewContract($event)">
                     @csrf
                     
                     <div class="flex">
@@ -1621,6 +1621,58 @@ function kanbanBoard() {
         finishContract() {
             this.openToolbarMenu = null;
             this.showToast('Contract finished');
+        },
+        validateNewContract(event) {
+            const form = event.target;
+            const checkSide = (prefix, label) => {
+                const requiredFields = [
+                    { name: `${prefix}_meta_company_id`, msg: `${label}: Meta Company is required` },
+                    { name: `${prefix}_country_of_origin_id`, msg: `${label}: Country of origin is required` },
+                    { name: `${prefix}_contact_id`, msg: `${label}: Name is required` },
+                    { name: `${prefix}_currency_id`, msg: `${label}: Currency is required` },
+                    { name: `${prefix}_incoterms`, msg: `${label}: Incoterms is required` },
+                    { name: `${prefix}_payment_type_id`, msg: `${label}: Payment type is required` },
+                    { name: `${prefix}_payment_terms_type_id`, msg: `${label}: Payment Terms type is required` },
+                    { name: `${prefix}_payment_terms`, msg: `${label}: Payment Terms is required` },
+                ];
+                for (const f of requiredFields) {
+                    const el = form.querySelector(`[name="${f.name}"]`);
+                    const val = el ? String(el.value || '').trim() : '';
+                    const wrapper = el ? el.closest('.relative') : null;
+                    if (!val) {
+                        if (wrapper) wrapper.classList.add('!border-red-500');
+                        return { el, msg: f.msg };
+                    } else if (wrapper) {
+                        wrapper.classList.remove('!border-red-500');
+                    }
+                }
+                return null;
+            };
+
+            if (this.contractType === 'BUY' || this.contractType === 'BUY_AND_SELL') {
+                const err = checkSide('buying', 'Buying from');
+                if (err) {
+                    event.preventDefault();
+                    this.sideTab = 'buying';
+                    this.$nextTick(() => {
+                        if (err.el) err.el.focus();
+                        if (window.showToast) window.showToast(err.msg, 'error');
+                    });
+                    return;
+                }
+            }
+            if (this.contractType === 'SELL' || this.contractType === 'BUY_AND_SELL') {
+                const err = checkSide('selling', 'Selling to');
+                if (err) {
+                    event.preventDefault();
+                    this.sideTab = 'selling';
+                    this.$nextTick(() => {
+                        if (err.el) err.el.focus();
+                        if (window.showToast) window.showToast(err.msg, 'error');
+                    });
+                    return;
+                }
+            }
         },
         cancelContract() {
             this.openToolbarMenu = null;

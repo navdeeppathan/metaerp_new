@@ -471,20 +471,54 @@ class WebOfferController extends Controller
 
     public function destroy($id)
     {
-        $offer = Offer::findOrFail($id);
-        $offer->active = false;
-        $offer->save();
-
+        $this->deleteOffersByIds([(int) $id]);
         return redirect()->route('offers.index')->with('success', 'Offer data have been removed');
     }
 
     public function bulkDestroy(Request $request)
     {
-        $ids = array_filter(array_map('intval', (array) $request->input('ids', [])));
+        $ids = array_values(array_unique(array_filter(array_map('intval', (array) $request->input('ids', [])))));
         if (!empty($ids)) {
-            Offer::whereIn('id', $ids)->update(['active' => 0]);
+            $this->deleteOffersByIds($ids);
         }
         return redirect()->route('offers.index')->with('success', 'Selected offers have been removed');
+    }
+
+    private function deleteOffersByIds(array $ids): void
+    {
+        if (empty($ids)) {
+            return;
+        }
+
+        DB::transaction(function () use ($ids) {
+            foreach (['comments', 'generatedfiles', 'offer_member_ids', 'offer_tags', 'uploadedfiles'] as $tbl) {
+                try {
+                    if (\Illuminate\Support\Facades\Schema::hasTable($tbl)) {
+                        DB::table($tbl)->whereIn('offer_id', $ids)->delete();
+                    }
+                } catch (\Throwable $e) {}
+            }
+
+            try {
+                DB::table('logs')->where('module', 'OFFER')->whereIn('data_id', $ids)->delete();
+            } catch (\Throwable $e) {}
+
+            $dealIds = Offer::whereIn('id', $ids)->get()->flatMap(fn ($o) => array_filter([$o->purchase_id, $o->sale_id]))->unique()->values()->all();
+            Offer::whereIn('id', $ids)->update(['purchase_id' => null, 'sale_id' => null]);
+
+            if (!empty($dealIds)) {
+                try {
+                    $dpIds = DB::table('deal_products')->whereIn('deal_id', $dealIds)->pluck('products_id')->all();
+                    DB::table('deal_products')->whereIn('deal_id', $dealIds)->delete();
+                    if (!empty($dpIds)) {
+                        DealProduct::whereIn('id', $dpIds)->delete();
+                    }
+                    Deal::whereIn('id', $dealIds)->delete();
+                } catch (\Throwable $e) {}
+            }
+
+            Offer::whereIn('id', $ids)->delete();
+        });
     }
 
     public function updateStatus(Request $request, $id)
