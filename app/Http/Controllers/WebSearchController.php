@@ -97,14 +97,49 @@ class WebSearchController extends Controller
             $perPage = 10;
         }
 
-        // Ordered by due_date desc as shown in standard view
-        $contracts = $query->orderBy('due_date', 'desc')->paginate($perPage)->withQueryString();
+        $allowedSorts = [
+            'order_code' => 'order_code',
+            'status' => 'status',
+            'type' => 'type',
+            'due_date' => 'due_date',
+            'purchase' => 'purchase',
+            'sale' => 'sale',
+            'close_date' => 'close_date',
+            'cancellation_date' => 'cancellation_date',
+        ];
+        $sort = $request->input('sort', 'due_date');
+        if (!array_key_exists($sort, $allowedSorts)) {
+            $sort = 'due_date';
+        }
+        $dir = strtolower((string) $request->input('dir', 'desc')) === 'asc' ? 'asc' : 'desc';
+
+        if ($sort === 'purchase') {
+            $query->orderBy(
+                \App\Models\Deal::select('contacts.name')
+                    ->join('contacts', 'contacts.id', '=', 'deal.contact_id')
+                    ->whereColumn('deal.id', 'contracts.purchase_id')
+                    ->limit(1),
+                $dir
+            );
+        } elseif ($sort === 'sale') {
+            $query->orderBy(
+                \App\Models\Deal::select('contacts.name')
+                    ->join('contacts', 'contacts.id', '=', 'deal.contact_id')
+                    ->whereColumn('deal.id', 'contracts.sale_id')
+                    ->limit(1),
+                $dir
+            );
+        } else {
+            $query->orderBy($allowedSorts[$sort], $dir);
+        }
+
+        $contracts = $query->paginate($perPage)->withQueryString();
         $companies = Company::where('active', true)->get();
         $contacts = Contact::where('active', true)->get();
 
         return view('contracts.search', compact(
             'contracts', 'companies', 'contacts', 'status', 'type',
-            'fromDateRaw', 'toDateRaw', 'perPage'
+            'fromDateRaw', 'toDateRaw', 'perPage', 'sort', 'dir'
         ));
     }
 }

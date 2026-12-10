@@ -427,6 +427,7 @@
                                         <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                                             <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Meta Company *</label>
                                             <select name="buying_meta_company_id" x-model="buyingCompanyId" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                                                <option value=""></option>
                                                 @foreach($companies as $comp)
                                                 <option value="{{ $comp->id }}">{{ $comp->name }}</option>
                                                 @endforeach
@@ -438,11 +439,9 @@
                                         <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                                             <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Payment bank account *</label>
                                             <select name="buying_payment_bank_account_id" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer truncate">
+                                                <option value=""></option>
                                                 <template x-for="ba in getBuyingBankAccounts()" :key="ba.id">
                                                     <option :value="ba.id" x-text="ba.description || ba.name || 'Bank Account'"></option>
-                                                </template>
-                                                <template x-if="getBuyingBankAccounts().length === 0">
-                                                    <option value="">No bank account available</option>
                                                 </template>
                                             </select>
                                             <span class="material-icons absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">arrow_drop_down</span>
@@ -465,6 +464,7 @@
                                         <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                                             <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Country of origin *</label>
                                             <select name="buying_country_of_origin_id" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                                                <option value=""></option>
                                                 @foreach($countries as $cntry)
                                                 <option value="{{ $cntry->id }}">{{ $cntry->name }}</option>
                                                 @endforeach
@@ -479,6 +479,7 @@
                                         <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                                             <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Name *</label>
                                             <select name="buying_contact_id" x-model="buyingContactId" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer truncate">
+                                                <option value=""></option>
                                                 @foreach($contacts as $cont)
                                                 <option value="{{ $cont->id }}">{{ $cont->name }}</option>
                                                 @endforeach
@@ -490,11 +491,9 @@
                                         <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                                             <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Contact Address *</label>
                                             <select name="buying_contact_address_id" x-model="buyingAddressId" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer truncate">
+                                                <option value=""></option>
                                                 <template x-for="addr in getBuyingAddresses()" :key="addr.id">
                                                     <option :value="addr.id" x-text="addr.address_name || addr.address_line1 || 'Address'"></option>
-                                                </template>
-                                                <template x-if="getBuyingAddresses().length === 0">
-                                                    <option value="">No address available</option>
                                                 </template>
                                             </select>
                                             <span class="material-icons absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">arrow_drop_down</span>
@@ -504,11 +503,9 @@
                                         <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                                             <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Contact Person *</label>
                                             <select name="buying_contact_person_id" x-model="buyingRepId" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer truncate">
+                                                <option value=""></option>
                                                 <template x-for="rep in getBuyingRepresentatives()" :key="rep.id">
                                                     <option :value="rep.id" x-text="rep.name"></option>
-                                                </template>
-                                                <template x-if="getBuyingRepresentatives().length === 0">
-                                                    <option value="">No contact person</option>
                                                 </template>
                                             </select>
                                             <span class="material-icons absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">arrow_drop_down</span>
@@ -518,11 +515,9 @@
                                         <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                                             <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Collection address</label>
                                             <select name="buying_collection_address_id" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer truncate">
+                                                <option value=""></option>
                                                 <template x-for="addr in getBuyingAddresses()" :key="addr.id">
                                                     <option :value="addr.id" x-text="addr.address_name || addr.address_line1 || 'Collection Address'"></option>
-                                                </template>
-                                                <template x-if="getBuyingAddresses().length === 0">
-                                                    <option value="">Select address</option>
                                                 </template>
                                             </select>
                                             <span class="material-icons absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">arrow_drop_down</span>
@@ -535,6 +530,7 @@
                                         <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                                             <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Currency *</label>
                                             <select name="buying_currency_id" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                                                <option value=""></option>
                                                 @foreach($currencies as $cur)
                                                 <option value="{{ $cur->id }}">{{ $cur->description ?? 'USD' }}</option>
                                                 @endforeach
@@ -551,7 +547,7 @@
                                         <!-- Incoterms * -->
                                         <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                                             <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Incoterms *</label>
-                                            <input type="text" name="buying_incoterms" value="CIF JEDDAH" class="text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 w-full">
+                                            <input type="text" name="buying_incoterms" value="" class="text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 w-full">
                                         </div>
 
                                         <!-- Customer Order Number -->
@@ -567,6 +563,7 @@
                                         <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                                             <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Payment type *</label>
                                             <select name="buying_payment_type_id" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                                                <option value=""></option>
                                                 @foreach($paymentTypes as $pt)
                                                 <option value="{{ $pt->id }}">{{ $pt->description }}</option>
                                                 @endforeach
@@ -578,6 +575,7 @@
                                         <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                                             <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Payment Terms type *</label>
                                             <select name="buying_payment_terms_type_id" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                                                <option value=""></option>
                                                 @foreach($paymentTerms as $ptt)
                                                 <option value="{{ $ptt->id }}">{{ $ptt->description }}</option>
                                                 @endforeach
@@ -588,7 +586,7 @@
                                         <!-- Payment Terms * -->
                                         <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                                             <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Payment Terms *</label>
-                                            <input type="text" name="buying_payment_terms" value="100%" class="text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 w-full">
+                                            <input type="text" name="buying_payment_terms" value="" class="text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 w-full">
                                         </div>
 
                                         <!-- Advanced Payment -->
@@ -631,36 +629,37 @@
                                                         <tr>
                                                             <td class="py-2 px-3">
                                                                 <input type="hidden" :name="'buying_products[' + idx + '][product_id]'" :value="prod.product_id">
-                                                                <select x-model="prod.product_id" class="text-xs border border-slate-200 rounded p-1 w-full bg-white">
-                                                                    @foreach($products as $p)
-                                                                    <option value="{{ $p->id }}">{{ $p->name }}</option>
-                                                                    @endforeach
-                                                                </select>
-                                                            </td>
-                                                            <td class="py-2 px-3">
-                                                                <input type="number" step="0.01" :name="'buying_products[' + idx + '][quantity]'" x-model.number="prod.quantity" class="text-xs border border-slate-200 rounded p-1 w-20 bg-white">
-                                                            </td>
-                                                            <td class="py-2 px-3">
-                                                                <input type="text" :name="'buying_products[' + idx + '][uom]'" x-model="prod.uom" class="text-xs border border-slate-200 rounded p-1 w-16 bg-white">
-                                                            </td>
-                                                            <td class="py-2 px-3">
-                                                                <input type="number" step="0.01" :name="'buying_products[' + idx + '][unit_price]'" x-model.number="prod.unitPrice" class="text-xs border border-slate-200 rounded p-1 w-24 bg-white">
-                                                            </td>
-                                                            <td class="py-2 px-3 font-semibold text-slate-800" x-text="(prod.quantity * prod.unitPrice).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})"></td>
-                                                            <td class="py-2 px-3">
+                                                                <input type="hidden" :name="'buying_products[' + idx + '][description]'" :value="prod.description">
+                                                                <input type="hidden" :name="'buying_products[' + idx + '][add_description]'" :value="prod.addDescription">
+                                                                <input type="hidden" :name="'buying_products[' + idx + '][quality]'" :value="prod.quality">
+                                                                <input type="hidden" :name="'buying_products[' + idx + '][packing]'" :value="prod.packing">
+                                                                <input type="hidden" :name="'buying_products[' + idx + '][net_weight]'" :value="prod.netWeight">
+                                                                <input type="hidden" :name="'buying_products[' + idx + '][gross_weight]'" :value="prod.grossWeight">
+                                                                <input type="hidden" :name="'buying_products[' + idx + '][worknotes]'" :value="prod.worknotes">
+                                                                <input type="hidden" :name="'buying_products[' + idx + '][quality_delivered]'" :value="prod.qualityDelivered">
+                                                                <input type="hidden" :name="'buying_products[' + idx + '][premium]'" :value="prod.premium">
+                                                                <input type="hidden" :name="'buying_products[' + idx + '][status_helper]'" :value="prod.statusHelper">
+                                                                <input type="hidden" :name="'buying_products[' + idx + '][quantity]'" :value="prod.quantity">
+                                                                <input type="hidden" :name="'buying_products[' + idx + '][uom]'" :value="prod.uom">
+                                                                <input type="hidden" :name="'buying_products[' + idx + '][unit_price]'" :value="prod.unitPrice">
                                                                 <input type="hidden" :name="'buying_products[' + idx + '][pricing_type]'" :value="prod.pricing_type">
-                                                                <select x-model="prod.pricing_type" class="text-xs border border-slate-200 rounded p-1 w-full bg-white">
-                                                                    <option value="CUSTOM">Custom</option>
-                                                                    <option value="LME">LME</option>
-                                                                </select>
+                                                                <span class="font-medium text-slate-800" x-text="prod.product_name"></span>
                                                             </td>
+                                                            <td class="py-2 px-3" x-text="prod.quantity"></td>
+                                                            <td class="py-2 px-3" x-text="prod.uom"></td>
+                                                            <td class="py-2 px-3" x-text="parseFloat(prod.unitPrice || 0).toFixed(2)"></td>
+                                                            <td class="py-2 px-3 font-semibold text-slate-800" x-text="((parseFloat(prod.quantity) || 0) * ((parseFloat(prod.unitPrice) || 0) + (parseFloat(prod.premium) || 0))).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})"></td>
+                                                            <td class="py-2 px-3" x-text="prod.pricing_type"></td>
                                                             <td class="py-2 px-2 text-right">
-                                                                <button type="button" @click="removeBuyingProduct(idx)" x-show="newBuyingProducts.length > 1" class="text-slate-400 hover:text-rose-600">
+                                                                <button type="button" @click="removeBuyingProduct(idx)" class="text-slate-400 hover:text-rose-600 cursor-pointer">
                                                                     <span class="material-icons text-sm">delete</span>
                                                                 </button>
                                                             </td>
                                                         </tr>
                                                     </template>
+                                                    <tr x-show="newBuyingProducts.length === 0">
+                                                        <td colspan="7" class="py-4 text-center text-slate-400 text-xs">No products added yet.</td>
+                                                    </tr>
                                                 </tbody>
                                                 <tfoot class="border-t border-slate-200 bg-slate-50/70 font-semibold text-xs text-slate-800">
                                                     <tr>
@@ -673,9 +672,102 @@
                                             </table>
                                         </div>
 
-                                        <button type="button" @click="addBuyingProduct()" class="mt-3 bg-[#0284c7] hover:bg-[#0369a1] text-white px-4 py-1.5 rounded-full font-medium text-xs transition inline-flex items-center gap-1 shadow-2xs">
-                                            Add Product
+                                        <button type="button" @click="toggleProductForm('buying')" class="mt-3 bg-[#0284c7] hover:bg-[#0369a1] text-white px-4 py-1.5 rounded-full font-medium text-xs transition inline-flex items-center gap-1 shadow-2xs cursor-pointer">
+                                            <span x-text="showBuyingProductForm ? 'Cancel' : 'Add Product'">Add Product</span>
                                         </button>
+
+                                        <!-- Add Product Form (Matching main website) -->
+                                        <div x-show="showBuyingProductForm" x-cloak class="mt-4 p-4 border border-slate-200 rounded-xl bg-slate-50/40 space-y-4">
+                                            <div class="flex items-center gap-2 text-slate-800 font-semibold text-xs">
+                                                <span class="material-icons-outlined text-base">add_box</span>
+                                                <span>Add product</span>
+                                            </div>
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                    <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Product *</label>
+                                                    <select x-model="buyingDraft.product_id" @change="onDraftProductChange('buying')" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                                                        <option value="">Select a product</option>
+                                                        @foreach($products as $p)
+                                                        <option value="{{ $p->id }}">{{ $p->name }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                </div>
+                                                <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                    <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Status</label>
+                                                    <select x-model="buyingDraft.statusHelper" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                                                        <option value="STORED">Stored</option>
+                                                        <option value="IN_PROGRESS">In progress</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                            <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Description</label>
+                                                <textarea x-model="buyingDraft.description" rows="2" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 resize-y"></textarea>
+                                            </div>
+                                            <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Additional description</label>
+                                                <input type="text" x-model="buyingDraft.addDescription" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                                            </div>
+                                            <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Quality</label>
+                                                <input type="text" x-model="buyingDraft.quality" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                                            </div>
+                                            <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Packing</label>
+                                                <input type="text" x-model="buyingDraft.packing" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                                            </div>
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                    <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Quantity *</label>
+                                                    <input type="number" step="0.001" x-model="buyingDraft.quantity" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                                                </div>
+                                                <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                    <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">UOM</label>
+                                                    <input type="text" x-model="buyingDraft.uom" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                                                </div>
+                                            </div>
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                <div class="space-y-3">
+                                                    <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                        <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Purchase Net Weight</label>
+                                                        <input type="number" step="0.001" x-model="buyingDraft.netWeight" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                                                    </div>
+                                                    <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                        <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Purchase Gross Weight</label>
+                                                        <input type="number" step="0.001" x-model="buyingDraft.grossWeight" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                                                    </div>
+                                                </div>
+                                                <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white flex">
+                                                    <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Worknotes</label>
+                                                    <textarea x-model="buyingDraft.worknotes" rows="3" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 resize-none"></textarea>
+                                                </div>
+                                            </div>
+                                            <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Quality Delivered</label>
+                                                <input type="text" x-model="buyingDraft.qualityDelivered" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                                            </div>
+                                            <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Pricing type</label>
+                                                <select x-model="buyingDraft.pricing_type" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                                                    <option value="CUSTOM">CUSTOM</option>
+                                                    <option value="LME">LME</option>
+                                                </select>
+                                            </div>
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                    <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Rate *</label>
+                                                    <input type="number" step="0.01" x-model="buyingDraft.unitPrice" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                                                </div>
+                                                <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                    <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Premium</label>
+                                                    <input type="number" step="0.01" x-model="buyingDraft.premium" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                                                </div>
+                                            </div>
+                                            <div class="flex justify-end gap-2 pt-1">
+                                                <button type="button" @click="showBuyingProductForm = false" class="px-4 py-1.5 rounded-full text-xs font-medium text-slate-600 hover:bg-slate-200 transition cursor-pointer">Cancel</button>
+                                                <button type="button" @click="saveDraftProduct('buying')" class="px-5 py-1.5 rounded-full text-xs font-semibold bg-[#4f46e5] hover:bg-[#4338ca] text-white transition cursor-pointer">Save Product</button>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
 
@@ -687,6 +779,7 @@
                                         <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                                             <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Meta Company *</label>
                                             <select name="selling_meta_company_id" x-model="sellingCompanyId" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                                                <option value=""></option>
                                                 @foreach($companies as $comp)
                                                 <option value="{{ $comp->id }}">{{ $comp->name }}</option>
                                                 @endforeach
@@ -698,11 +791,9 @@
                                         <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                                             <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Payment bank account *</label>
                                             <select name="selling_payment_bank_account_id" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer truncate">
+                                                <option value=""></option>
                                                 <template x-for="ba in getSellingBankAccounts()" :key="ba.id">
                                                     <option :value="ba.id" x-text="ba.description || ba.name || 'Bank Account'"></option>
-                                                </template>
-                                                <template x-if="getSellingBankAccounts().length === 0">
-                                                    <option value="">No bank account available</option>
                                                 </template>
                                             </select>
                                             <span class="material-icons absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">arrow_drop_down</span>
@@ -725,6 +816,7 @@
                                         <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                                             <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Country of origin *</label>
                                             <select name="selling_country_of_origin_id" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                                                <option value=""></option>
                                                 @foreach($countries as $cntry)
                                                 <option value="{{ $cntry->id }}">{{ $cntry->name }}</option>
                                                 @endforeach
@@ -739,6 +831,7 @@
                                         <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                                             <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Name *</label>
                                             <select name="selling_contact_id" x-model="sellingContactId" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer truncate">
+                                                <option value=""></option>
                                                 @foreach($contacts as $cont)
                                                 <option value="{{ $cont->id }}">{{ $cont->name }}</option>
                                                 @endforeach
@@ -750,11 +843,9 @@
                                         <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                                             <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Contact Address *</label>
                                             <select name="selling_contact_address_id" x-model="sellingAddressId" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer truncate">
+                                                <option value=""></option>
                                                 <template x-for="addr in getSellingAddresses()" :key="addr.id">
                                                     <option :value="addr.id" x-text="addr.address_name || addr.address_line1 || 'Address'"></option>
-                                                </template>
-                                                <template x-if="getSellingAddresses().length === 0">
-                                                    <option value="">No address available</option>
                                                 </template>
                                             </select>
                                             <span class="material-icons absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">arrow_drop_down</span>
@@ -764,11 +855,9 @@
                                         <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                                             <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Contact Person *</label>
                                             <select name="selling_contact_person_id" x-model="sellingRepId" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer truncate">
+                                                <option value=""></option>
                                                 <template x-for="rep in getSellingRepresentatives()" :key="rep.id">
                                                     <option :value="rep.id" x-text="rep.name"></option>
-                                                </template>
-                                                <template x-if="getSellingRepresentatives().length === 0">
-                                                    <option value="">No contact person</option>
                                                 </template>
                                             </select>
                                             <span class="material-icons absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">arrow_drop_down</span>
@@ -778,11 +867,9 @@
                                         <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                                             <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Shipping Address</label>
                                             <select name="selling_shipping_address_id" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer truncate">
+                                                <option value=""></option>
                                                 <template x-for="addr in getSellingAddresses()" :key="addr.id">
                                                     <option :value="addr.id" x-text="addr.address_name || addr.address_line1 || 'Shipping Address'"></option>
-                                                </template>
-                                                <template x-if="getSellingAddresses().length === 0">
-                                                    <option value="">Select address</option>
                                                 </template>
                                             </select>
                                             <span class="material-icons absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">arrow_drop_down</span>
@@ -795,6 +882,7 @@
                                         <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                                             <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Currency *</label>
                                             <select name="selling_currency_id" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                                                <option value=""></option>
                                                 @foreach($currencies as $cur)
                                                 <option value="{{ $cur->id }}">{{ $cur->description ?? 'USD' }}</option>
                                                 @endforeach
@@ -811,7 +899,7 @@
                                         <!-- Incoterms * -->
                                         <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                                             <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Incoterms *</label>
-                                            <input type="text" name="selling_incoterms" value="CIF JEDDAH" class="text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 w-full">
+                                            <input type="text" name="selling_incoterms" value="" class="text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 w-full">
                                         </div>
 
                                         <!-- Customer Order Number -->
@@ -827,6 +915,7 @@
                                         <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                                             <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Payment type *</label>
                                             <select name="selling_payment_type_id" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                                                <option value=""></option>
                                                 @foreach($paymentTypes as $pt)
                                                 <option value="{{ $pt->id }}">{{ $pt->description }}</option>
                                                 @endforeach
@@ -838,6 +927,7 @@
                                         <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                                             <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Payment Terms type *</label>
                                             <select name="selling_payment_terms_type_id" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                                                <option value=""></option>
                                                 @foreach($paymentTerms as $ptt)
                                                 <option value="{{ $ptt->id }}">{{ $ptt->description }}</option>
                                                 @endforeach
@@ -848,7 +938,7 @@
                                         <!-- Payment Terms * -->
                                         <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white min-h-[46px] flex items-center">
                                             <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500 font-normal leading-none pointer-events-none">Payment Terms *</label>
-                                            <input type="text" name="selling_payment_terms" value="100%" class="text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 w-full">
+                                            <input type="text" name="selling_payment_terms" value="" class="text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 w-full">
                                         </div>
 
                                         <!-- Advanced Payment -->
@@ -891,36 +981,37 @@
                                                         <tr>
                                                             <td class="py-2 px-3">
                                                                 <input type="hidden" :name="'selling_products[' + idx + '][product_id]'" :value="prod.product_id">
-                                                                <select x-model="prod.product_id" class="text-xs border border-slate-200 rounded p-1 w-full bg-white">
-                                                                    @foreach($products as $p)
-                                                                    <option value="{{ $p->id }}">{{ $p->name }}</option>
-                                                                    @endforeach
-                                                                </select>
-                                                            </td>
-                                                            <td class="py-2 px-3">
-                                                                <input type="number" step="0.01" :name="'selling_products[' + idx + '][quantity]'" x-model.number="prod.quantity" class="text-xs border border-slate-200 rounded p-1 w-20 bg-white">
-                                                            </td>
-                                                            <td class="py-2 px-3">
-                                                                <input type="text" :name="'selling_products[' + idx + '][uom]'" x-model="prod.uom" class="text-xs border border-slate-200 rounded p-1 w-16 bg-white">
-                                                            </td>
-                                                            <td class="py-2 px-3">
-                                                                <input type="number" step="0.01" :name="'selling_products[' + idx + '][unit_price]'" x-model.number="prod.unitPrice" class="text-xs border border-slate-200 rounded p-1 w-24 bg-white">
-                                                            </td>
-                                                            <td class="py-2 px-3 font-semibold text-slate-800" x-text="(prod.quantity * prod.unitPrice).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})"></td>
-                                                            <td class="py-2 px-3">
+                                                                <input type="hidden" :name="'selling_products[' + idx + '][description]'" :value="prod.description">
+                                                                <input type="hidden" :name="'selling_products[' + idx + '][add_description]'" :value="prod.addDescription">
+                                                                <input type="hidden" :name="'selling_products[' + idx + '][quality]'" :value="prod.quality">
+                                                                <input type="hidden" :name="'selling_products[' + idx + '][packing]'" :value="prod.packing">
+                                                                <input type="hidden" :name="'selling_products[' + idx + '][net_weight]'" :value="prod.netWeight">
+                                                                <input type="hidden" :name="'selling_products[' + idx + '][gross_weight]'" :value="prod.grossWeight">
+                                                                <input type="hidden" :name="'selling_products[' + idx + '][worknotes]'" :value="prod.worknotes">
+                                                                <input type="hidden" :name="'selling_products[' + idx + '][quality_delivered]'" :value="prod.qualityDelivered">
+                                                                <input type="hidden" :name="'selling_products[' + idx + '][premium]'" :value="prod.premium">
+                                                                <input type="hidden" :name="'selling_products[' + idx + '][status_helper]'" :value="prod.statusHelper">
+                                                                <input type="hidden" :name="'selling_products[' + idx + '][quantity]'" :value="prod.quantity">
+                                                                <input type="hidden" :name="'selling_products[' + idx + '][uom]'" :value="prod.uom">
+                                                                <input type="hidden" :name="'selling_products[' + idx + '][unit_price]'" :value="prod.unitPrice">
                                                                 <input type="hidden" :name="'selling_products[' + idx + '][pricing_type]'" :value="prod.pricing_type">
-                                                                <select x-model="prod.pricing_type" class="text-xs border border-slate-200 rounded p-1 w-full bg-white">
-                                                                    <option value="CUSTOM">Custom</option>
-                                                                    <option value="LME">LME</option>
-                                                                </select>
+                                                                <span class="font-medium text-slate-800" x-text="prod.product_name"></span>
                                                             </td>
+                                                            <td class="py-2 px-3" x-text="prod.quantity"></td>
+                                                            <td class="py-2 px-3" x-text="prod.uom"></td>
+                                                            <td class="py-2 px-3" x-text="parseFloat(prod.unitPrice || 0).toFixed(2)"></td>
+                                                            <td class="py-2 px-3 font-semibold text-slate-800" x-text="((parseFloat(prod.quantity) || 0) * ((parseFloat(prod.unitPrice) || 0) + (parseFloat(prod.premium) || 0))).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})"></td>
+                                                            <td class="py-2 px-3" x-text="prod.pricing_type"></td>
                                                             <td class="py-2 px-2 text-right">
-                                                                <button type="button" @click="removeSellingProduct(idx)" x-show="newSellingProducts.length > 1" class="text-slate-400 hover:text-rose-600">
+                                                                <button type="button" @click="removeSellingProduct(idx)" class="text-slate-400 hover:text-rose-600 cursor-pointer">
                                                                     <span class="material-icons text-sm">delete</span>
                                                                 </button>
                                                             </td>
                                                         </tr>
                                                     </template>
+                                                    <tr x-show="newSellingProducts.length === 0">
+                                                        <td colspan="7" class="py-4 text-center text-slate-400 text-xs">No products added yet.</td>
+                                                    </tr>
                                                 </tbody>
                                                 <tfoot class="border-t border-slate-200 bg-slate-50/70 font-semibold text-xs text-slate-800">
                                                     <tr>
@@ -933,9 +1024,102 @@
                                             </table>
                                         </div>
 
-                                        <button type="button" @click="addSellingProduct()" class="mt-3 bg-[#0284c7] hover:bg-[#0369a1] text-white px-4 py-1.5 rounded-full font-medium text-xs transition inline-flex items-center gap-1 shadow-2xs">
-                                            Add Product
+                                        <button type="button" @click="toggleProductForm('selling')" class="mt-3 bg-[#0284c7] hover:bg-[#0369a1] text-white px-4 py-1.5 rounded-full font-medium text-xs transition inline-flex items-center gap-1 shadow-2xs cursor-pointer">
+                                            <span x-text="showSellingProductForm ? 'Cancel' : 'Add Product'">Add Product</span>
                                         </button>
+
+                                        <!-- Add Product Form (Matching main website) -->
+                                        <div x-show="showSellingProductForm" x-cloak class="mt-4 p-4 border border-slate-200 rounded-xl bg-slate-50/40 space-y-4">
+                                            <div class="flex items-center gap-2 text-slate-800 font-semibold text-xs">
+                                                <span class="material-icons-outlined text-base">add_box</span>
+                                                <span>Add product</span>
+                                            </div>
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                    <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Product *</label>
+                                                    <select x-model="sellingDraft.product_id" @change="onDraftProductChange('selling')" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                                                        <option value="">Select a product</option>
+                                                        @foreach($products as $p)
+                                                        <option value="{{ $p->id }}">{{ $p->name }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                </div>
+                                                <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                    <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Status</label>
+                                                    <select x-model="sellingDraft.statusHelper" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                                                        <option value="STORED">Stored</option>
+                                                        <option value="IN_PROGRESS">In progress</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                            <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Description</label>
+                                                <textarea x-model="sellingDraft.description" rows="2" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 resize-y"></textarea>
+                                            </div>
+                                            <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Additional description</label>
+                                                <input type="text" x-model="sellingDraft.addDescription" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                                            </div>
+                                            <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Quality</label>
+                                                <input type="text" x-model="sellingDraft.quality" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                                            </div>
+                                            <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Packing</label>
+                                                <input type="text" x-model="sellingDraft.packing" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                                            </div>
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                    <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Quantity *</label>
+                                                    <input type="number" step="0.001" x-model="sellingDraft.quantity" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                                                </div>
+                                                <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                    <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">UOM</label>
+                                                    <input type="text" x-model="sellingDraft.uom" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                                                </div>
+                                            </div>
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                <div class="space-y-3">
+                                                    <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                        <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Net Weight</label>
+                                                        <input type="number" step="0.001" x-model="sellingDraft.netWeight" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                                                    </div>
+                                                    <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                        <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Gross Weight</label>
+                                                        <input type="number" step="0.001" x-model="sellingDraft.grossWeight" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                                                    </div>
+                                                </div>
+                                                <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white flex">
+                                                    <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Worknotes</label>
+                                                    <textarea x-model="sellingDraft.worknotes" rows="3" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 resize-none"></textarea>
+                                                </div>
+                                            </div>
+                                            <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Quality Delivered</label>
+                                                <input type="text" x-model="sellingDraft.qualityDelivered" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                                            </div>
+                                            <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Pricing type</label>
+                                                <select x-model="sellingDraft.pricing_type" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0 cursor-pointer">
+                                                    <option value="CUSTOM">CUSTOM</option>
+                                                    <option value="LME">LME</option>
+                                                </select>
+                                            </div>
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                    <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Rate *</label>
+                                                    <input type="number" step="0.01" x-model="sellingDraft.unitPrice" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                                                </div>
+                                                <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white">
+                                                    <label class="absolute -top-2 left-2.5 bg-white px-1 text-[11px] text-slate-500">Premium</label>
+                                                    <input type="number" step="0.01" x-model="sellingDraft.premium" class="w-full text-xs text-slate-800 bg-transparent border-none focus:outline-none p-0">
+                                                </div>
+                                            </div>
+                                            <div class="flex justify-end gap-2 pt-1">
+                                                <button type="button" @click="showSellingProductForm = false" class="px-4 py-1.5 rounded-full text-xs font-medium text-slate-600 hover:bg-slate-200 transition cursor-pointer">Cancel</button>
+                                                <button type="button" @click="saveDraftProduct('selling')" class="px-5 py-1.5 rounded-full text-xs font-semibold bg-[#4f46e5] hover:bg-[#4338ca] text-white transition cursor-pointer">Save Product</button>
+                                            </div>
+                                        </div>
                                     </div>
 
                                     <!-- Weight Tolerance (Screenshot 4: right below Add Product in Selling tab) -->
@@ -1311,10 +1495,10 @@ function kanbanBoard() {
         },
         contractType: 'BUY_AND_SELL',
         sideTab: 'buying',
-        buyingCompanyId: '{{ $companies->first()?->id ?? 1 }}',
-        sellingCompanyId: '{{ $companies->first()?->id ?? 1 }}',
-        buyingContactId: '{{ $contacts->first()?->id ?? 1 }}',
-        sellingContactId: '{{ $contacts->first()?->id ?? 1 }}',
+        buyingCompanyId: '',
+        sellingCompanyId: '',
+        buyingContactId: '',
+        sellingContactId: '',
         buyingAddressId: '',
         sellingAddressId: '',
         buyingRepId: '',
@@ -1443,12 +1627,74 @@ function kanbanBoard() {
             this.showNewModal = false;
             this.showToast('Contract creation cancelled');
         },
-        newBuyingProducts: [
-            { product_id: '{{ $products->first()?->id ?? 1 }}', quantity: 0, uom: 'MT', unitPrice: 0, pricing_type: 'CUSTOM' }
-        ],
-        newSellingProducts: [
-            { product_id: '{{ $products->first()?->id ?? 1 }}', quantity: 0, uom: 'MT', unitPrice: 0, pricing_type: 'CUSTOM' }
-        ],
+        newBuyingProducts: [],
+        newSellingProducts: [],
+        productsCatalog: @js($products->map(fn($p) => ['id' => $p->id, 'name' => $p->name, 'uom' => $p->uom ?? $p->unitOfMeasurement ?? 'MT'])->values()),
+        showBuyingProductForm: false,
+        showSellingProductForm: false,
+        emptyProductDraft() {
+            return {
+                product_id: '',
+                product_name: '',
+                statusHelper: 'STORED',
+                description: '',
+                addDescription: '',
+                quality: '',
+                packing: '',
+                quantity: '',
+                uom: 'MT',
+                netWeight: '',
+                grossWeight: '',
+                worknotes: '',
+                qualityDelivered: '',
+                pricing_type: 'CUSTOM',
+                unitPrice: '',
+                premium: '',
+            };
+        },
+        buyingDraft: {},
+        sellingDraft: {},
+        toggleProductForm(side) {
+            if (side === 'buying') {
+                this.showBuyingProductForm = !this.showBuyingProductForm;
+                if (this.showBuyingProductForm) this.buyingDraft = this.emptyProductDraft();
+            } else {
+                this.showSellingProductForm = !this.showSellingProductForm;
+                if (this.showSellingProductForm) this.sellingDraft = this.emptyProductDraft();
+            }
+        },
+        onDraftProductChange(side) {
+            const draft = side === 'buying' ? this.buyingDraft : this.sellingDraft;
+            const found = this.productsCatalog.find(p => String(p.id) === String(draft.product_id));
+            if (found) {
+                draft.product_name = found.name;
+                if (found.uom) draft.uom = found.uom;
+            }
+        },
+        saveDraftProduct(side) {
+            const draft = side === 'buying' ? this.buyingDraft : this.sellingDraft;
+            if (!draft.product_id) {
+                if (window.showToast) window.showToast('You must select a product', 'error');
+                return;
+            }
+            if (!draft.quantity || parseFloat(draft.quantity) <= 0) {
+                if (window.showToast) window.showToast('You must enter a quantity', 'error');
+                return;
+            }
+            if (draft.unitPrice === '' || draft.unitPrice === null) {
+                if (window.showToast) window.showToast('You must enter a rate', 'error');
+                return;
+            }
+            const found = this.productsCatalog.find(p => String(p.id) === String(draft.product_id));
+            draft.product_name = found ? found.name : ('Product #' + draft.product_id);
+            if (side === 'buying') {
+                this.newBuyingProducts.push(Object.assign({}, draft));
+                this.showBuyingProductForm = false;
+            } else {
+                this.newSellingProducts.push(Object.assign({}, draft));
+                this.showSellingProductForm = false;
+            }
+        },
 
         getBuyingBankAccounts() {
             const comp = this.companiesData.find(c => c.id == this.buyingCompanyId);
@@ -1492,9 +1738,7 @@ function kanbanBoard() {
             });
         },
         removeBuyingProduct(index) {
-            if (this.newBuyingProducts.length > 1) {
-                this.newBuyingProducts.splice(index, 1);
-            }
+            this.newBuyingProducts.splice(index, 1);
         },
         calcBuyingTotalQty() {
             const sum = this.newBuyingProducts.reduce((acc, p) => acc + (parseFloat(p.quantity) || 0), 0);
@@ -1514,9 +1758,7 @@ function kanbanBoard() {
             });
         },
         removeSellingProduct(index) {
-            if (this.newSellingProducts.length > 1) {
-                this.newSellingProducts.splice(index, 1);
-            }
+            this.newSellingProducts.splice(index, 1);
         },
         calcSellingTotalQty() {
             const sum = this.newSellingProducts.reduce((acc, p) => acc + (parseFloat(p.quantity) || 0), 0);

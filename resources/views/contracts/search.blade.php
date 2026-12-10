@@ -16,6 +16,12 @@
         <form action="{{ route('contracts.search') }}" method="GET" id="searchFilterForm" class="flex flex-wrap items-center gap-3">
             <input type="hidden" name="per_page" id="per_page_input" value="{{ $perPage ?? 10 }}">
             <input type="hidden" name="q" value="{{ request('q', request('search', '')) }}">
+            @if(request()->filled('sort'))
+                <input type="hidden" name="sort" value="{{ request('sort') }}">
+            @endif
+            @if(request()->filled('dir'))
+                <input type="hidden" name="dir" value="{{ request('dir') }}">
+            @endif
 
             <!-- Date Range Picker Pill -->
             <div class="flex items-center bg-white border border-slate-200/90 rounded-full px-5 py-2.5 shadow-2xs text-sm text-slate-800">
@@ -96,14 +102,35 @@
         <table class="w-full text-left text-xs sm:text-sm border-collapse">
             <thead>
                 <tr class="border-b border-slate-100 text-slate-800 font-semibold select-none">
-                    <th class="py-3 px-4 font-semibold">Order Code</th>
-                    <th class="py-3 px-4 font-semibold">Status</th>
-                    <th class="py-3 px-4 font-semibold">Type</th>
-                    <th class="py-3 px-4 font-semibold">Date</th>
-                    <th class="py-3 px-4 font-semibold">Purchase</th>
-                    <th class="py-3 px-4 font-semibold">Sale</th>
-                    <th class="py-3 px-4 font-semibold">Finish Date</th>
-                    <th class="py-3 px-4 font-semibold">Cancellation Date</th>
+                    @php
+                        $contractSortCols = [
+                            ['field' => 'order_code', 'label' => 'Order Code'],
+                            ['field' => 'status', 'label' => 'Status'],
+                            ['field' => 'type', 'label' => 'Type'],
+                            ['field' => 'due_date', 'label' => 'Date'],
+                            ['field' => 'purchase', 'label' => 'Purchase'],
+                            ['field' => 'sale', 'label' => 'Sale'],
+                            ['field' => 'close_date', 'label' => 'Finish Date'],
+                            ['field' => 'cancellation_date', 'label' => 'Cancellation Date'],
+                        ];
+                        $activeSort = $sort ?? 'due_date';
+                        $activeDir = $dir ?? 'desc';
+                    @endphp
+                    @foreach($contractSortCols as $col)
+                        @php
+                            $isColSorted = $activeSort === $col['field'];
+                            $nextColDir = ($isColSorted && $activeDir === 'asc') ? 'desc' : 'asc';
+                            $colHref = request()->fullUrlWithQuery(['sort' => $col['field'], 'dir' => $nextColDir, 'page' => 1]);
+                        @endphp
+                        <th class="py-3 px-4 font-semibold">
+                            <a href="{{ $colHref }}" class="inline-flex items-center gap-1 group hover:text-indigo-600 transition-colors">
+                                <span>{{ $col['label'] }}</span>
+                                <span class="material-icons text-sm leading-none {{ $isColSorted ? 'text-indigo-600' : 'text-slate-400 opacity-0 group-hover:opacity-100' }} transition-opacity">
+                                    {{ ($isColSorted && $activeDir === 'desc') ? 'arrow_downward' : 'arrow_upward' }}
+                                </span>
+                            </a>
+                        </th>
+                    @endforeach
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 text-slate-800 text-xs sm:text-sm">
