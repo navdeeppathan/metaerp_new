@@ -41,7 +41,10 @@
                 <button
                     type="submit"
                     form="product-form"
-                    :class="canSave ? 'bg-[#4f46e5] hover:bg-[#4338ca] text-white cursor-pointer' : 'bg-[#4f46e5]/60 hover:bg-[#4f46e5] text-white cursor-pointer'"
+                    :disabled="isEdit && !dirty"
+                    :class="(isEdit && !dirty)
+                        ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                        : (canSave ? 'bg-[#4f46e5] hover:bg-[#4338ca] text-white cursor-pointer' : 'bg-[#4f46e5]/60 hover:bg-[#4f46e5] text-white cursor-pointer')"
                     class="inline-flex items-center px-6 py-2 text-sm font-semibold rounded-full shadow-xs transition-colors"
                 >
                     Save
@@ -387,9 +390,10 @@ function productFormPage() {
             return Object.keys(this.errors).length === 0;
         },
         get canSave() {
-            return (this.name || '').trim().length >= 2 &&
-                   (this.category || '').trim().length > 0 &&
-                   (this.uom || '').trim().length > 0;
+            const valid = (this.name || '').trim().length >= 2 &&
+                          (this.category || '').trim().length > 0 &&
+                          (this.uom || '').trim().length > 0;
+            return this.isEdit ? (valid && this.dirty) : valid;
         },
         handleSubmit(event) {
             if (!this.validateAll()) {

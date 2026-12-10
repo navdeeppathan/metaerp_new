@@ -48,9 +48,25 @@ class WebCompanyController extends Controller
             $perPage = 10;
         }
 
-        $companies = $query->orderBy('name')->paginate($perPage)->withQueryString();
+        $vatCol = Schema::hasColumn('companies', 'vat_number') ? 'vat_number' : 'vatNumber';
+        $compNumCol = Schema::hasColumn('companies', 'company_number') ? 'company_number' : 'companyNumber';
+        $phoneCol = Schema::hasColumn('companies', 'phone_number') ? 'phone_number' : 'phoneNumber';
+        $allowedSorts = [
+            'name' => 'name',
+            'code' => 'code',
+            'vat' => $vatCol,
+            'company_number' => $compNumCol,
+            'phone_number' => $phoneCol,
+        ];
+        $sort = $request->input('sort', 'name');
+        if (!array_key_exists($sort, $allowedSorts)) {
+            $sort = 'name';
+        }
+        $dir = strtolower((string) $request->input('dir', 'asc')) === 'desc' ? 'desc' : 'asc';
+
+        $companies = $query->orderBy($allowedSorts[$sort], $dir)->paginate($perPage)->withQueryString();
         $countries = Country::where('active', true)->orderBy('name')->get();
-        return view('companies.index', compact('companies', 'countries'));
+        return view('companies.index', compact('companies', 'countries', 'sort', 'dir'));
     }
 
     public function create()
@@ -75,20 +91,36 @@ class WebCompanyController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'code' => 'required|string|max:64',
-            'companyNumber' => 'nullable|string',
-            'vatNumber' => 'nullable|string',
+            'name' => 'required|string|min:2|max:255',
+            'code' => 'required|string|min:2|max:64',
+            'companyNumber' => 'required|string|min:2|max:100',
+            'vatNumber' => 'required|string|min:2|max:100',
             'eoriNumber' => 'nullable|string',
-            'phoneNumber' => 'nullable|string',
+            'phoneNumber' => 'required|string|max:50',
             'faxNumber' => 'nullable|string',
-            'email' => 'nullable|email',
-            'domain' => 'nullable|string',
-            'webSite' => 'nullable|string',
+            'email' => 'required|email',
+            'domain' => 'required|string|min:5|max:255',
+            'webSite' => ['required', 'string', 'regex:/^((http|https):\/\/)?(www\.)?[a-zA-Z0-9_-]+(\.[a-zA-Z]+)+(\/[^\s]*)?$/'],
             'countryId' => 'nullable|exists:countries,id',
             'logo' => 'nullable|image|mimes:jpeg,jpg,png|max:5120',
             'stamp' => 'nullable|image|mimes:jpeg,jpg,png|max:5120',
             'footer' => 'nullable|image|mimes:jpeg,jpg,png|max:5120',
+        ], [
+            'name.required' => 'You must enter a company name',
+            'name.min' => 'The company name must be at least 2 characters',
+            'code.required' => 'You must enter a code',
+            'code.min' => 'The company code must be at least 2 characters',
+            'companyNumber.required' => 'You must enter a company number',
+            'companyNumber.min' => 'The company number must be at least 2 characters',
+            'vatNumber.required' => 'You must enter a company VAT number',
+            'vatNumber.min' => 'The company VAT number must be at least 2 characters',
+            'phoneNumber.required' => 'You must enter a phone number',
+            'email.required' => 'You must enter a company email',
+            'email.email' => 'You must enter a valid email',
+            'domain.required' => 'You must enter a company domain name',
+            'domain.min' => 'The company domain name must be at least 5 characters',
+            'webSite.required' => 'You must enter a website',
+            'webSite.regex' => 'You must enter a correct website',
         ]);
 
         $company = Company::create([
@@ -130,7 +162,7 @@ class WebCompanyController extends Controller
         // Bank Accounts array handling (via companies_bank_accounts pivot)
         $this->syncCompanyBankAccounts($request, $company);
 
-        return redirect()->route('companies.show', $company->id)->with('success', 'Meta group data have been saved');
+        return redirect()->route('companies.index')->with('success', 'Meta group data have been saved');
     }
 
     public function update(Request $request, $id)
@@ -138,11 +170,33 @@ class WebCompanyController extends Controller
         $company = Company::findOrFail($id);
 
         $request->validate([
-            'name' => 'required|string|max:255',
-            'code' => 'required|string|max:64',
+            'name' => 'required|string|min:2|max:255',
+            'code' => 'required|string|min:2|max:64',
+            'companyNumber' => 'required|string|min:2|max:100',
+            'vatNumber' => 'required|string|min:2|max:100',
+            'phoneNumber' => 'required|string|max:50',
+            'email' => 'required|email',
+            'domain' => 'required|string|min:5|max:255',
+            'webSite' => ['required', 'string', 'regex:/^((http|https):\/\/)?(www\.)?[a-zA-Z0-9_-]+(\.[a-zA-Z]+)+(\/[^\s]*)?$/'],
             'logo' => 'nullable|image|mimes:jpeg,jpg,png|max:5120',
             'stamp' => 'nullable|image|mimes:jpeg,jpg,png|max:5120',
             'footer' => 'nullable|image|mimes:jpeg,jpg,png|max:5120',
+        ], [
+            'name.required' => 'You must enter a company name',
+            'name.min' => 'The company name must be at least 2 characters',
+            'code.required' => 'You must enter a code',
+            'code.min' => 'The company code must be at least 2 characters',
+            'companyNumber.required' => 'You must enter a company number',
+            'companyNumber.min' => 'The company number must be at least 2 characters',
+            'vatNumber.required' => 'You must enter a company VAT number',
+            'vatNumber.min' => 'The company VAT number must be at least 2 characters',
+            'phoneNumber.required' => 'You must enter a phone number',
+            'email.required' => 'You must enter a company email',
+            'email.email' => 'You must enter a valid email',
+            'domain.required' => 'You must enter a company domain name',
+            'domain.min' => 'The company domain name must be at least 5 characters',
+            'webSite.required' => 'You must enter a website',
+            'webSite.regex' => 'You must enter a correct website',
         ]);
 
         $company->update($request->only([
@@ -188,7 +242,7 @@ class WebCompanyController extends Controller
         // Bank Accounts array handling (via companies_bank_accounts pivot)
         $this->syncCompanyBankAccounts($request, $company);
 
-        return redirect()->route('companies.show', $company->id)->with('success', 'Meta group data have been saved');
+        return redirect()->route('companies.index')->with('success', 'Meta group data have been saved');
     }
 
     public function destroy($id)

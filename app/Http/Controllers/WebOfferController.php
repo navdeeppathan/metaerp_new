@@ -182,6 +182,12 @@ class WebOfferController extends Controller
             'payment_description' => 'required|string',
             'terms' => 'required|string',
             'extra_information' => 'nullable|string',
+            'meta_company_id' => 'required|exists:companies,id',
+            'contact_id' => 'required|exists:contacts,id',
+            'address_id' => 'required',
+            'contact_representative_id' => 'required',
+            'currency_id' => 'required|exists:currency,id',
+            'incoterms' => 'required|string',
         ], [
             'type.required' => 'You must enter a type of contract',
             'offer_date.required' => 'You must enter a date',
@@ -190,6 +196,12 @@ class WebOfferController extends Controller
             'weights.required' => 'You must enter weights',
             'payment_description.required' => 'You must enter a payment description',
             'terms.required' => 'You must enter terms',
+            'meta_company_id.required' => 'You must select a Meta Company',
+            'contact_id.required' => 'You must select a contact name',
+            'address_id.required' => 'You must select a contact address',
+            'contact_representative_id.required' => 'You must select a contact person',
+            'currency_id.required' => 'You must select a currency',
+            'incoterms.required' => 'You must enter incoterms',
         ]);
 
         $maxId = Offer::max('id') ?? 21;
@@ -256,7 +268,8 @@ class WebOfferController extends Controller
                     foreach ($productsList as $p) {
                         $qty = (float)($p['quantity'] ?? 0);
                         $price = (float)($p['unit_price'] ?? 0);
-                        $total = (float)($p['total'] ?? ($qty * $price));
+                        $premium = (float)($p['premium'] ?? 0);
+                        $total = (float)($p['total'] ?? ($qty * ($price + $premium)));
 
                         $dp = new DealProduct();
                         $dp->product_id = !empty($p['product_id']) ? $p['product_id'] : null;
@@ -265,6 +278,12 @@ class WebOfferController extends Controller
                         $dp->total_price = $total;
                         $dp->pricing_type = $p['pricing_type'] ?? 'CUSTOM';
                         $dp->uom = $p['uom'] ?? 'MT';
+                        if (\Illuminate\Support\Facades\Schema::hasColumn('deal_product', 'description')) $dp->description = $p['description'] ?? null;
+                        if (\Illuminate\Support\Facades\Schema::hasColumn('deal_product', 'add_description')) $dp->add_description = $p['add_description'] ?? null;
+                        if (\Illuminate\Support\Facades\Schema::hasColumn('deal_product', 'quality')) $dp->quality = $p['quality'] ?? null;
+                        if (\Illuminate\Support\Facades\Schema::hasColumn('deal_product', 'packing')) $dp->packing = $p['packing'] ?? null;
+                        if (\Illuminate\Support\Facades\Schema::hasColumn('deal_product', 'price_description')) $dp->price_description = $p['price_description'] ?? null;
+                        if (\Illuminate\Support\Facades\Schema::hasColumn('deal_product', 'premium')) $dp->premium = $premium;
                         $dp->version = 0;
                         $dp->active = true;
                         $dp->save();
@@ -307,6 +326,12 @@ class WebOfferController extends Controller
             'weights' => 'required|string',
             'payment_description' => 'required|string',
             'terms' => 'required|string',
+            'meta_company_id' => 'required|exists:companies,id',
+            'contact_id' => 'required|exists:contacts,id',
+            'address_id' => 'required',
+            'contact_representative_id' => 'required',
+            'currency_id' => 'required|exists:currency,id',
+            'incoterms' => 'required|string',
         ], [
             'type.required' => 'You must enter a type of contract',
             'offer_date.required' => 'You must enter a date',
@@ -315,6 +340,12 @@ class WebOfferController extends Controller
             'weights.required' => 'You must enter weights',
             'payment_description.required' => 'You must enter a payment description',
             'terms.required' => 'You must enter terms',
+            'meta_company_id.required' => 'You must select a Meta Company',
+            'contact_id.required' => 'You must select a contact name',
+            'address_id.required' => 'You must select a contact address',
+            'contact_representative_id.required' => 'You must select a contact person',
+            'currency_id.required' => 'You must select a currency',
+            'incoterms.required' => 'You must enter incoterms',
         ]);
 
         // 1. Only fields that belong to the `offer` table
@@ -392,7 +423,8 @@ class WebOfferController extends Controller
                     foreach ($productsList as $p) {
                         $qty = (float)($p['quantity'] ?? 0);
                         $price = (float)($p['unit_price'] ?? 0);
-                        $total = (float)($p['total'] ?? ($qty * $price));
+                        $premium = (float)($p['premium'] ?? 0);
+                        $total = (float)($p['total'] ?? ($qty * ($price + $premium)));
 
                         $dp = new DealProduct();
                         $dp->product_id = !empty($p['product_id']) ? $p['product_id'] : null;
@@ -401,6 +433,12 @@ class WebOfferController extends Controller
                         $dp->total_price = $total;
                         $dp->pricing_type = $p['pricing_type'] ?? 'CUSTOM';
                         $dp->uom = $p['uom'] ?? 'MT';
+                        if (\Illuminate\Support\Facades\Schema::hasColumn('deal_product', 'description')) $dp->description = $p['description'] ?? null;
+                        if (\Illuminate\Support\Facades\Schema::hasColumn('deal_product', 'add_description')) $dp->add_description = $p['add_description'] ?? null;
+                        if (\Illuminate\Support\Facades\Schema::hasColumn('deal_product', 'quality')) $dp->quality = $p['quality'] ?? null;
+                        if (\Illuminate\Support\Facades\Schema::hasColumn('deal_product', 'packing')) $dp->packing = $p['packing'] ?? null;
+                        if (\Illuminate\Support\Facades\Schema::hasColumn('deal_product', 'price_description')) $dp->price_description = $p['price_description'] ?? null;
+                        if (\Illuminate\Support\Facades\Schema::hasColumn('deal_product', 'premium')) $dp->premium = $premium;
                         $dp->version = 0;
                         $dp->active = true;
                         $dp->save();

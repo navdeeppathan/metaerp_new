@@ -288,6 +288,7 @@ class WebContactController extends Controller
             if (!is_array($addrData)) {
                 continue;
             }
+            $cp = is_array($addrData['contact_person'] ?? null) ? $addrData['contact_person'] : [];
             $hasAny = !empty($addrData['id'])
                 || trim((string) ($addrData['addressName'] ?? '')) !== ''
                 || trim((string) ($addrData['addressLine1'] ?? '')) !== ''
@@ -297,7 +298,10 @@ class WebContactController extends Controller
                 || trim((string) ($addrData['city'] ?? '')) !== ''
                 || trim((string) ($addrData['postalCode'] ?? '')) !== ''
                 || trim((string) ($addrData['postalBox'] ?? '')) !== ''
-                || trim((string) ($addrData['forGoogleMapsSearch'] ?? '')) !== '';
+                || trim((string) ($addrData['forGoogleMapsSearch'] ?? '')) !== ''
+                || trim((string) ($cp['name'] ?? '')) !== ''
+                || trim((string) ($cp['email'] ?? '')) !== ''
+                || trim((string) ($cp['phone'] ?? '')) !== '';
 
             if (!$hasAny) {
                 continue;

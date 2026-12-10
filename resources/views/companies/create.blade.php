@@ -134,6 +134,8 @@
             method="POST"
             action="{{ $company->exists ? route('companies.update', $company->id) : route('companies.store') }}"
             enctype="multipart/form-data"
+            novalidate
+            @submit="handleSubmit($event)"
             class="pt-6 max-w-4xl"
         >
             @csrf
@@ -144,77 +146,103 @@
             <!-- TAB 1: BASIC INFO -->
             <div x-show="activeTab === 'basic-info'" class="space-y-6">
                 <!-- Field 1: Name * -->
-                <div class="relative">
-                    <input
-                        type="text"
-                        name="name"
-                        id="name"
-                        required
-                        value="{{ old('name', $company->name) }}"
-                        class="peer w-full px-3.5 py-3 rounded border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none transition-colors"
-                        placeholder="Type company name"
-                    />
-                    <label
-                        for="name"
-                        class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                    >
-                        Name <span class="text-slate-400">*</span>
-                    </label>
+                <div>
+                    <div class="relative">
+                        <input
+                            type="text"
+                            name="name"
+                            id="name"
+                            x-model="name"
+                            @input="touch('name')"
+                            @blur="touch('name')"
+                            :class="errors.name ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                            class="peer w-full px-3.5 py-3 rounded border bg-white text-slate-800 text-sm focus:outline-none transition-colors"
+                            placeholder="Type company name"
+                        />
+                        <label
+                            for="name"
+                            :class="errors.name ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                            class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal pointer-events-none transition-all"
+                        >
+                            Name <span class="text-slate-400">*</span>
+                        </label>
+                    </div>
+                    <p x-show="errors.name" x-text="errors.name" x-cloak class="text-xs text-red-500 mt-1"></p>
                 </div>
 
                 <!-- Field 2: Code * -->
-                <div class="relative">
-                    <input
-                        type="text"
-                        name="code"
-                        id="code"
-                        required
-                        value="{{ old('code', $company->code) }}"
-                        class="peer w-full px-3.5 py-3 rounded border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none transition-colors"
-                        placeholder="AZ9999"
-                    />
-                    <label
-                        for="code"
-                        class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                    >
-                        Code <span class="text-slate-400">*</span>
-                    </label>
+                <div>
+                    <div class="relative">
+                        <input
+                            type="text"
+                            name="code"
+                            id="code"
+                            x-model="code"
+                            @input="touch('code')"
+                            @blur="touch('code')"
+                            :class="errors.code ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                            class="peer w-full px-3.5 py-3 rounded border bg-white text-slate-800 text-sm focus:outline-none transition-colors"
+                            placeholder="AZ9999"
+                        />
+                        <label
+                            for="code"
+                            :class="errors.code ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                            class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal pointer-events-none transition-all"
+                        >
+                            Code <span class="text-slate-400">*</span>
+                        </label>
+                    </div>
+                    <p x-show="errors.code" x-text="errors.code" x-cloak class="text-xs text-red-500 mt-1"></p>
                 </div>
 
                 <!-- Field 3: Company Number * -->
-                <div class="relative">
-                    <input
-                        type="text"
-                        name="companyNumber"
-                        id="companyNumber"
-                        value="{{ old('companyNumber', $company->companyNumber) }}"
-                        class="peer w-full px-3.5 py-3 rounded border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none transition-colors"
-                        placeholder="9999999"
-                    />
-                    <label
-                        for="companyNumber"
-                        class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                    >
-                        Company Number <span class="text-slate-400">*</span>
-                    </label>
+                <div>
+                    <div class="relative">
+                        <input
+                            type="text"
+                            name="companyNumber"
+                            id="companyNumber"
+                            x-model="companyNumber"
+                            @input="touch('companyNumber')"
+                            @blur="touch('companyNumber')"
+                            :class="errors.companyNumber ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                            class="peer w-full px-3.5 py-3 rounded border bg-white text-slate-800 text-sm focus:outline-none transition-colors"
+                            placeholder="9999999"
+                        />
+                        <label
+                            for="companyNumber"
+                            :class="errors.companyNumber ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                            class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal pointer-events-none transition-all"
+                        >
+                            Company Number <span class="text-slate-400">*</span>
+                        </label>
+                    </div>
+                    <p x-show="errors.companyNumber" x-text="errors.companyNumber" x-cloak class="text-xs text-red-500 mt-1"></p>
                 </div>
 
                 <!-- Field 4: VAT * -->
-                <div class="relative">
-                    <input
-                        type="text"
-                        name="vatNumber"
-                        id="vatNumber"
-                        value="{{ old('vatNumber', $company->vatNumber) }}"
-                        class="peer w-full px-3.5 py-3 rounded border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none transition-colors"
-                        placeholder="GB123456789"
-                    />
-                    <label
-                        for="vatNumber"
-                        class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                    >
-                        VAT <span class="text-slate-400">*</span>
-                    </label>
+                <div>
+                    <div class="relative">
+                        <input
+                            type="text"
+                            name="vatNumber"
+                            id="vatNumber"
+                            x-model="vatNumber"
+                            @input="touch('vatNumber')"
+                            @blur="touch('vatNumber')"
+                            :class="errors.vatNumber ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                            class="peer w-full px-3.5 py-3 rounded border bg-white text-slate-800 text-sm focus:outline-none transition-colors"
+                            placeholder="GB123456789"
+                        />
+                        <label
+                            for="vatNumber"
+                            :class="errors.vatNumber ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                            class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal pointer-events-none transition-all"
+                        >
+                            VAT <span class="text-slate-400">*</span>
+                        </label>
+                    </div>
+                    <p x-show="errors.vatNumber" x-text="errors.vatNumber" x-cloak class="text-xs text-red-500 mt-1"></p>
                 </div>
 
                 <!-- Field 5: EORI Number -->
@@ -236,21 +264,28 @@
                 </div>
 
                 <!-- Field 6: Phone Number * -->
-                <div class="relative">
-                    <input
-                        type="text"
-                        name="phoneNumber"
-                        id="phoneNumber"
-                        value="{{ old('phoneNumber', $company->phoneNumber) }}"
-                        class="peer w-full px-3.5 py-3 rounded border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none transition-colors"
-                        placeholder="+44 99 9999 9999"
-                    />
-                    <label
-                        for="phoneNumber"
-                        class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                    >
-                        Phone Number <span class="text-slate-400">*</span>
-                    </label>
+                <div>
+                    <div class="relative">
+                        <input
+                            type="text"
+                            name="phoneNumber"
+                            id="phoneNumber"
+                            x-model="phoneNumber"
+                            @input="touch('phoneNumber')"
+                            @blur="touch('phoneNumber')"
+                            :class="errors.phoneNumber ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                            class="peer w-full px-3.5 py-3 rounded border bg-white text-slate-800 text-sm focus:outline-none transition-colors"
+                            placeholder="+44 99 9999 9999"
+                        />
+                        <label
+                            for="phoneNumber"
+                            :class="errors.phoneNumber ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                            class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal pointer-events-none transition-all"
+                        >
+                            Phone Number <span class="text-slate-400">*</span>
+                        </label>
+                    </div>
+                    <p x-show="errors.phoneNumber" x-text="errors.phoneNumber" x-cloak class="text-xs text-red-500 mt-1"></p>
                 </div>
 
                 <!-- Field 7: Fax Number -->
@@ -272,57 +307,78 @@
                 </div>
 
                 <!-- Field 8: e-mail * -->
-                <div class="relative">
-                    <input
-                        type="email"
-                        name="email"
-                        id="email"
-                        value="{{ old('email', $company->email) }}"
-                        class="peer w-full px-3.5 py-3 rounded border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none transition-colors"
-                        placeholder="companyname@domain.com"
-                    />
-                    <label
-                        for="email"
-                        class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                    >
-                        e-mail <span class="text-slate-400">*</span>
-                    </label>
+                <div>
+                    <div class="relative">
+                        <input
+                            type="email"
+                            name="email"
+                            id="email"
+                            x-model="email"
+                            @input="touch('email')"
+                            @blur="touch('email')"
+                            :class="errors.email ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                            class="peer w-full px-3.5 py-3 rounded border bg-white text-slate-800 text-sm focus:outline-none transition-colors"
+                            placeholder="companyname@domain.com"
+                        />
+                        <label
+                            for="email"
+                            :class="errors.email ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                            class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal pointer-events-none transition-all"
+                        >
+                            e-mail <span class="text-slate-400">*</span>
+                        </label>
+                    </div>
+                    <p x-show="errors.email" x-text="errors.email" x-cloak class="text-xs text-red-500 mt-1"></p>
                 </div>
 
                 <!-- Field 9: Domain Name * -->
-                <div class="relative">
-                    <input
-                        type="text"
-                        name="domain"
-                        id="domain"
-                        value="{{ old('domain', $company->domain) }}"
-                        class="peer w-full px-3.5 py-3 rounded border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none transition-colors"
-                        placeholder="metaenterprices.uk"
-                    />
-                    <label
-                        for="domain"
-                        class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                    >
-                        Domain Name <span class="text-slate-400">*</span>
-                    </label>
+                <div>
+                    <div class="relative">
+                        <input
+                            type="text"
+                            name="domain"
+                            id="domain"
+                            x-model="domain"
+                            @input="touch('domain')"
+                            @blur="touch('domain')"
+                            :class="errors.domain ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                            class="peer w-full px-3.5 py-3 rounded border bg-white text-slate-800 text-sm focus:outline-none transition-colors"
+                            placeholder="metaenterprices.uk"
+                        />
+                        <label
+                            for="domain"
+                            :class="errors.domain ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                            class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal pointer-events-none transition-all"
+                        >
+                            Domain Name <span class="text-slate-400">*</span>
+                        </label>
+                    </div>
+                    <p x-show="errors.domain" x-text="errors.domain" x-cloak class="text-xs text-red-500 mt-1"></p>
                 </div>
 
                 <!-- Field 10: Website * -->
-                <div class="relative">
-                    <input
-                        type="text"
-                        name="webSite"
-                        id="webSite"
-                        value="{{ old('webSite', $company->webSite) }}"
-                        class="peer w-full px-3.5 py-3 rounded border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none transition-colors"
-                        placeholder="Website"
-                    />
-                    <label
-                        for="webSite"
-                        class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                    >
-                        Website <span class="text-slate-400">*</span>
-                    </label>
+                <div>
+                    <div class="relative">
+                        <input
+                            type="text"
+                            name="webSite"
+                            id="webSite"
+                            x-model="webSite"
+                            @input="touch('webSite')"
+                            @blur="touch('webSite')"
+                            :class="errors.webSite ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                            class="peer w-full px-3.5 py-3 rounded border bg-white text-slate-800 text-sm focus:outline-none transition-colors"
+                            placeholder="Website"
+                        />
+                        <label
+                            for="webSite"
+                            :class="errors.webSite ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                            class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal pointer-events-none transition-all"
+                        >
+                            Website <span class="text-slate-400">*</span>
+                        </label>
+                    </div>
+                    <p x-show="errors.webSite" x-text="errors.webSite" x-cloak class="text-xs text-red-500 mt-1"></p>
                 </div>
 
                 <!-- Field 11: Country -->
@@ -806,10 +862,83 @@
 function companyFormPage() {
     return {
         activeTab: 'basic-info',
+        name: @json(old('name', $company->name ?? '')),
+        code: @json(old('code', $company->code ?? '')),
+        companyNumber: @json(old('companyNumber', $company->companyNumber ?? '')),
+        vatNumber: @json(old('vatNumber', $company->vatNumber ?? '')),
+        phoneNumber: @json(old('phoneNumber', $company->phoneNumber ?? '')),
+        email: @json(old('email', $company->email ?? '')),
+        domain: @json(old('domain', $company->domain ?? '')),
+        webSite: @json(old('webSite', $company->webSite ?? '')),
+        touched: {},
+        errors: {},
         bankAccounts: @json($initialBankAccounts),
         logoPreview: @json($initialLogoPreview),
         stampPreview: @json($initialStampPreview),
         footerPreview: @json($initialFooterPreview),
+        touch(field) {
+            this.touched[field] = true;
+            this.validateField(field);
+        },
+        validateField(field) {
+            const v = String(this[field] || '').trim();
+            if (field === 'name') {
+                if (!v) this.errors.name = 'You must enter a company name';
+                else if (v.length < 2) this.errors.name = 'The company name must be at least 2 characters';
+                else delete this.errors.name;
+            } else if (field === 'code') {
+                if (!v) this.errors.code = 'You must enter a code';
+                else if (v.length < 2) this.errors.code = 'The company code must be at least 2 characters';
+                else delete this.errors.code;
+            } else if (field === 'companyNumber') {
+                if (!v) this.errors.companyNumber = 'You must enter a company number';
+                else if (v.length < 2) this.errors.companyNumber = 'The company number must be at least 2 characters';
+                else delete this.errors.companyNumber;
+            } else if (field === 'vatNumber') {
+                if (!v) this.errors.vatNumber = 'You must enter a company VAT number';
+                else if (v.length < 2) this.errors.vatNumber = 'The company VAT number must be at least 2 characters';
+                else delete this.errors.vatNumber;
+            } else if (field === 'phoneNumber') {
+                if (!v) this.errors.phoneNumber = 'You must enter a phone number';
+                else delete this.errors.phoneNumber;
+            } else if (field === 'email') {
+                if (!v) this.errors.email = 'You must enter a company email';
+                else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) this.errors.email = 'You must enter a valid email';
+                else delete this.errors.email;
+            } else if (field === 'domain') {
+                if (!v) this.errors.domain = 'You must enter a company domain name';
+                else if (v.length < 5) this.errors.domain = 'The company domain name must be at least 5 characters';
+                else delete this.errors.domain;
+            } else if (field === 'webSite') {
+                const reUrl = /^((http|https):\/\/)?(www\.)?[a-zA-Z0-9_-]+(\.[a-zA-Z]+)+(\/[^\s]*)?$/;
+                if (!v) this.errors.webSite = 'You must enter a website';
+                else if (!reUrl.test(v)) this.errors.webSite = 'You must enter a correct website';
+                else delete this.errors.webSite;
+            }
+        },
+        validateAll() {
+            ['name', 'code', 'companyNumber', 'vatNumber', 'phoneNumber', 'email', 'domain', 'webSite'].forEach((f) => {
+                this.touched[f] = true;
+                this.validateField(f);
+            });
+            return Object.keys(this.errors).length === 0;
+        },
+        handleSubmit(event) {
+            if (!this.validateAll()) {
+                event.preventDefault();
+                this.activeTab = 'basic-info';
+                const firstKey = ['name', 'code', 'companyNumber', 'vatNumber', 'phoneNumber', 'email', 'domain', 'webSite'].find((k) => this.errors[k]);
+                this.$nextTick(() => {
+                    if (firstKey) {
+                        const el = document.getElementById(firstKey);
+                        if (el) el.focus();
+                    }
+                    if (firstKey && window.showToast) {
+                        window.showToast(this.errors[firstKey], 'error');
+                    }
+                });
+            }
+        },
         addAccount() {
             this.bankAccounts.push({ id: null, description: '', name: '', sortCode: '', accountNumber: '', iban: '', swift: '' });
         },

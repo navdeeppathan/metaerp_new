@@ -347,7 +347,7 @@
                             >
                                 <option value="">Country</option>
                                 @foreach($countries as $cntry)
-                                    <option value="{{ $cntry->id }}" {{ old('countryId', $contact->countryId) == $cntry->id ? 'selected' : '' }}>
+                                    <option value="{{ $cntry->id }}" {{ old('countryId', $contact->country_id ?? $contact->countryId) == $cntry->id ? 'selected' : '' }}>
                                         {{ $cntry->name }}
                                     </option>
                                 @endforeach
@@ -1039,7 +1039,7 @@ function contactFormPage() {
         activeTab: 'basic-info',
         name: @json(old('name', $contact->name ?? '')),
         languageId: @json((string) $selectedLanguageId),
-        countryId: @json((string) old('countryId', $contact->countryId ?? '')),
+        countryId: @json((string) old('countryId', $contact->country_id ?? $contact->countryId ?? '')),
         selectedCompanyId: @json((string) $selectedCompanyId),
         allowedCompanyIds: @json($allowedCompanyIds),
         addresses: @json($initialAddresses),
@@ -1073,6 +1073,7 @@ function contactFormPage() {
         },
         hasAddressData(addr) {
             if (!addr) return false;
+            const cp = addr.contact_person || {};
             return Boolean(
                 addr.id ||
                 String(addr.addressName || '').trim() ||
@@ -1083,7 +1084,12 @@ function contactFormPage() {
                 String(addr.city || '').trim() ||
                 String(addr.postalCode || '').trim() ||
                 String(addr.postalBox || '').trim() ||
-                String(addr.forGoogleMapsSearch || '').trim()
+                String(addr.forGoogleMapsSearch || '').trim() ||
+                String(cp.name || '').trim() ||
+                String(cp.job_title || '').trim() ||
+                String(cp.email || '').trim() ||
+                String(cp.phone || '').trim() ||
+                String(cp.mobile || '').trim()
             );
         },
         validateAddressField(idx, field) {
@@ -1113,7 +1119,7 @@ function contactFormPage() {
             });
             this.addressErrors = {};
             this.addresses.forEach((addr, idx) => {
-                if (this.hasAddressData(addr)) {
+                if (this.hasAddressData(addr) || this.activeTab === 'addresses' || this.addresses.length > 1) {
                     ['addressName', 'addressLine1', 'country_id', 'city'].forEach((f) => {
                         this.validateAddressField(idx, f);
                     });

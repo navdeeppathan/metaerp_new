@@ -481,27 +481,34 @@
                 <!-- Row 1: Meta Company * & Agree or Disagree Date -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <!-- Meta Company * -->
-                    <div class="relative">
-                        <select
-                            name="meta_company_id"
-                            id="meta_company_id"
-                            required
-                            class="peer w-full px-3.5 py-3 rounded-md border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors appearance-none cursor-pointer"
-                        >
-                            <option value="">Meta Company</option>
-                            @foreach($companies as $c)
-                                <option value="{{ $c->id }}" {{ (string)$c->id === (string)$effectiveMetaCompanyId ? 'selected' : '' }}>
-                                    {{ $c->name }}
-                                </option>
-                            @endforeach
-                        </select>
-                        <label
-                            for="meta_company_id"
-                            class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                        >
-                            Meta Company <span class="text-slate-400">*</span>
-                        </label>
-                        <span class="material-icons-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">arrow_drop_down</span>
+                    <div>
+                        <div class="relative">
+                            <select
+                                name="meta_company_id"
+                                id="meta_company_id"
+                                x-model="metaCompanyId"
+                                @change="touch('metaCompanyId')"
+                                @blur="touch('metaCompanyId')"
+                                :class="errors.metaCompanyId ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                                class="peer w-full px-3.5 py-3 rounded-md border bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors appearance-none cursor-pointer"
+                            >
+                                <option value="">Meta Company</option>
+                                @foreach($companies as $c)
+                                    <option value="{{ $c->id }}" {{ (string)$c->id === (string)$effectiveMetaCompanyId ? 'selected' : '' }}>
+                                        {{ $c->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            <label
+                                for="meta_company_id"
+                                :class="errors.metaCompanyId ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                                class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal pointer-events-none transition-all"
+                            >
+                                Meta Company <span class="text-slate-400">*</span>
+                            </label>
+                            <span class="material-icons-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">arrow_drop_down</span>
+                        </div>
+                        <p x-show="errors.metaCompanyId" x-text="errors.metaCompanyId" x-cloak class="text-xs text-red-500 mt-1"></p>
                     </div>
 
                     <!-- Agree or Disagree Date -->
@@ -533,9 +540,10 @@
                                 name="contact_id"
                                 id="contact_id"
                                 x-model="selectedContactId"
-                                @change="onContactChange()"
-                                required
-                                class="peer w-full px-3.5 py-3 rounded-md border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors appearance-none cursor-pointer"
+                                @change="onContactChange(); touch('selectedContactId')"
+                                @blur="touch('selectedContactId')"
+                                :class="errors.selectedContactId ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                                class="peer w-full px-3.5 py-3 rounded-md border bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors appearance-none cursor-pointer"
                             >
                                 <option value="">Select a name</option>
                                 @foreach($contacts as $cnt)
@@ -544,12 +552,14 @@
                             </select>
                             <label
                                 for="contact_id"
-                                class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
+                                :class="errors.selectedContactId ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                                class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal pointer-events-none transition-all"
                             >
                                 Name <span class="text-slate-400">*</span>
                             </label>
                             <span class="material-icons-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">arrow_drop_down</span>
                         </div>
+                        <p x-show="errors.selectedContactId" x-text="errors.selectedContactId" x-cloak class="text-xs text-red-500 mt-1"></p>
 
                         <!-- Card under Contact Name: VAT Number -->
                         <div x-show="currentContact" x-cloak class="mt-2.5 p-3 bg-slate-50/90 border border-slate-200/80 rounded-lg min-h-[58px] text-xs text-slate-700">
@@ -565,7 +575,10 @@
                                 name="address_id"
                                 id="address_id"
                                 x-model="selectedAddressId"
-                                class="peer w-full px-3.5 py-3 rounded-md border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors appearance-none cursor-pointer"
+                                @change="touch('selectedAddressId')"
+                                @blur="touch('selectedAddressId')"
+                                :class="errors.selectedAddressId ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                                class="peer w-full px-3.5 py-3 rounded-md border bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors appearance-none cursor-pointer"
                             >
                                 <option value="">Select an address</option>
                                 <template x-for="addr in currentAddresses" :key="addr.id">
@@ -574,12 +587,14 @@
                             </select>
                             <label
                                 for="address_id"
-                                class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
+                                :class="errors.selectedAddressId ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                                class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal pointer-events-none transition-all"
                             >
                                 Contact Address <span class="text-slate-400">*</span>
                             </label>
                             <span class="material-icons-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">arrow_drop_down</span>
                         </div>
+                        <p x-show="errors.selectedAddressId" x-text="errors.selectedAddressId" x-cloak class="text-xs text-red-500 mt-1"></p>
 
                         <!-- Card under Contact Address: Address lines -->
                         <div x-show="currentAddress" x-cloak class="mt-2.5 p-3 bg-slate-50/90 border border-slate-200/80 rounded-lg min-h-[58px] text-xs text-slate-700 space-y-0.5">
@@ -596,7 +611,10 @@
                                 name="contact_representative_id"
                                 id="contact_representative_id"
                                 x-model="selectedRepId"
-                                class="peer w-full px-3.5 py-3 rounded-md border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors appearance-none cursor-pointer"
+                                @change="touch('selectedRepId')"
+                                @blur="touch('selectedRepId')"
+                                :class="errors.selectedRepId ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                                class="peer w-full px-3.5 py-3 rounded-md border bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors appearance-none cursor-pointer"
                             >
                                 <option value="">Select a contact person</option>
                                 <template x-for="rep in currentRepresentatives" :key="rep.id">
@@ -605,12 +623,14 @@
                             </select>
                             <label
                                 for="contact_representative_id"
-                                class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
+                                :class="errors.selectedRepId ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                                class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal pointer-events-none transition-all"
                             >
                                 Contact Person <span class="text-slate-400">*</span>
                             </label>
                             <span class="material-icons-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">arrow_drop_down</span>
                         </div>
+                        <p x-show="errors.selectedRepId" x-text="errors.selectedRepId" x-cloak class="text-xs text-red-500 mt-1"></p>
 
                         <!-- Card under Contact Person: Representative lines -->
                         <div x-show="currentRepresentative" x-cloak class="mt-2.5 p-3 bg-slate-50/90 border border-slate-200/80 rounded-lg min-h-[58px] text-xs text-slate-700 space-y-0.5">
@@ -624,46 +644,59 @@
                 <!-- Row 3: Currency * & Incoterms * (Image 4) -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <!-- Currency * -->
-                    <div class="relative">
-                        <select
-                            name="currency_id"
-                            id="currency_id"
-                            required
-                            @change="const opt = $event.target.options[$event.target.selectedIndex]; currencyCode = opt.text;"
-                            class="peer w-full px-3.5 py-3 rounded-md border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors appearance-none cursor-pointer"
-                        >
-                            <option value="">Currency</option>
-                            @foreach($currencies as $curr)
-                                <option value="{{ $curr->id }}" {{ (string)$curr->id === (string)$effectiveCurrencyId ? 'selected' : '' }}>
-                                    {{ $curr->description ?? $curr->name }}
-                                </option>
-                            @endforeach
-                        </select>
-                        <label
-                            for="currency_id"
-                            class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                        >
-                            Currency <span class="text-slate-400">*</span>
-                        </label>
-                        <span class="material-icons-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">arrow_drop_down</span>
+                    <div>
+                        <div class="relative">
+                            <select
+                                name="currency_id"
+                                id="currency_id"
+                                x-model="currencyId"
+                                @change="const opt = $event.target.options[$event.target.selectedIndex]; currencyCode = opt.text; touch('currencyId')"
+                                @blur="touch('currencyId')"
+                                :class="errors.currencyId ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                                class="peer w-full px-3.5 py-3 rounded-md border bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors appearance-none cursor-pointer"
+                            >
+                                <option value="">Currency</option>
+                                @foreach($currencies as $curr)
+                                    <option value="{{ $curr->id }}" {{ (string)$curr->id === (string)$effectiveCurrencyId ? 'selected' : '' }}>
+                                        {{ $curr->description ?? $curr->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            <label
+                                for="currency_id"
+                                :class="errors.currencyId ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                                class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal pointer-events-none transition-all"
+                            >
+                                Currency <span class="text-slate-400">*</span>
+                            </label>
+                            <span class="material-icons-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">arrow_drop_down</span>
+                        </div>
+                        <p x-show="errors.currencyId" x-text="errors.currencyId" x-cloak class="text-xs text-red-500 mt-1"></p>
                     </div>
 
                     <!-- Incoterms * -->
-                    <div class="relative">
-                        <input
-                            type="text"
-                            name="incoterms"
-                            id="incoterms"
-                            value="{{ old('incoterms', $effectiveIncoterms) }}"
-                            class="peer w-full px-3.5 py-3 rounded-md border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors"
-                            placeholder="Incoterms"
-                        />
-                        <label
-                            for="incoterms"
-                            class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                        >
-                            Incoterms <span class="text-slate-400">*</span>
-                        </label>
+                    <div>
+                        <div class="relative">
+                            <input
+                                type="text"
+                                name="incoterms"
+                                id="incoterms"
+                                x-model="incoterms"
+                                @input="touch('incoterms')"
+                                @blur="touch('incoterms')"
+                                :class="errors.incoterms ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                                class="peer w-full px-3.5 py-3 rounded-md border bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors"
+                                placeholder="Incoterms"
+                            />
+                            <label
+                                for="incoterms"
+                                :class="errors.incoterms ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                                class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal pointer-events-none transition-all"
+                            >
+                                Incoterms <span class="text-slate-400">*</span>
+                            </label>
+                        </div>
+                        <p x-show="errors.incoterms" x-text="errors.incoterms" x-cloak class="text-xs text-red-500 mt-1"></p>
                     </div>
                 </div>
 
@@ -881,7 +914,7 @@
         class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4"
         style="display: none;"
     >
-        <div class="bg-white rounded-xl shadow-xl border border-slate-200 max-w-lg w-full p-6 space-y-4" @click.away="showProductModal = false">
+        <div class="bg-white rounded-xl shadow-xl border border-slate-200 max-w-2xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto" @click.away="showProductModal = false">
             <div class="flex items-center justify-between border-b border-slate-200 pb-3">
                 <h3 class="text-base font-bold text-slate-900" x-text="editingIndex !== null ? 'Edit product' : 'Add product'"></h3>
                 <button type="button" @click="showProductModal = false" class="text-slate-400 hover:text-slate-600">
@@ -891,13 +924,13 @@
 
             <div class="space-y-4 text-xs sm:text-sm">
                 <!-- Product select -->
-                <div class="relative">
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Item *</label>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Product *</label>
                     <select
                         x-model="productForm.product_id"
                         @change="
                             const sel = $event.target.options[$event.target.selectedIndex];
-                            productForm.item_name = sel.text;
+                            productForm.item_name = sel.value ? sel.text : '';
                             productForm.uom = sel.getAttribute('data-uom') || 'MT';
                         "
                         class="w-full px-3 py-2 border border-slate-300 rounded-md focus:border-indigo-600 text-xs sm:text-sm focus:outline-none"
@@ -911,25 +944,57 @@
                     </select>
                 </div>
 
-                <!-- Custom Item Name fallback -->
-                <div class="relative">
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Item Name Display *</label>
+                <!-- Quality, shape & origin -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Quality, shape &amp; origin</label>
+                    <textarea
+                        x-model="productForm.description"
+                        rows="2"
+                        class="w-full px-3 py-2 border border-slate-300 rounded-md focus:border-indigo-600 text-xs sm:text-sm focus:outline-none resize-y"
+                        placeholder="Quality, shape &amp; origin"
+                    ></textarea>
+                </div>
+
+                <!-- Additional description -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Additional description</label>
                     <input
                         type="text"
-                        x-model="productForm.item_name"
+                        x-model="productForm.add_description"
                         class="w-full px-3 py-2 border border-slate-300 rounded-md focus:border-indigo-600 text-xs sm:text-sm focus:outline-none"
-                        placeholder="e.g. Special High Grade Zinc Ingots (SHG)"
+                        placeholder="Additional description"
                     />
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Quality</label>
+                        <input
+                            type="text"
+                            x-model="productForm.quality"
+                            class="w-full px-3 py-2 border border-slate-300 rounded-md focus:border-indigo-600 text-xs sm:text-sm focus:outline-none"
+                            placeholder="Quality"
+                        />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Packing</label>
+                        <input
+                            type="text"
+                            x-model="productForm.packing"
+                            class="w-full px-3 py-2 border border-slate-300 rounded-md focus:border-indigo-600 text-xs sm:text-sm focus:outline-none"
+                            placeholder="Packing"
+                        />
+                    </div>
                 </div>
 
                 <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Quantity *</label>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Quantity (<span x-text="productForm.uom || 'MT'"></span>) *</label>
                         <input
                             type="number"
                             step="any"
                             x-model="productForm.quantity"
-                            @input="productForm.total = (parseFloat(productForm.quantity) || 0) * (parseFloat(productForm.unit_price) || 0)"
+                            @input="productForm.total = (parseFloat(productForm.quantity) || 0) * ((parseFloat(productForm.unit_price) || 0) + (parseFloat(productForm.premium) || 0))"
                             class="w-full px-3 py-2 border border-slate-300 rounded-md focus:border-indigo-600 text-xs sm:text-sm focus:outline-none"
                         />
                     </div>
@@ -943,24 +1008,46 @@
                     </div>
                 </div>
 
+                <!-- Price Description -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Price Description</label>
+                    <textarea
+                        x-model="productForm.price_description"
+                        rows="2"
+                        class="w-full px-3 py-2 border border-slate-300 rounded-md focus:border-indigo-600 text-xs sm:text-sm focus:outline-none resize-y"
+                        placeholder="Price Description"
+                    ></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Pricing Type *</label>
+                    <select
+                        x-model="productForm.pricing_type"
+                        class="w-full px-3 py-2 border border-slate-300 rounded-md focus:border-indigo-600 text-xs sm:text-sm focus:outline-none"
+                    >
+                        <option value="CUSTOM">CUSTOM</option>
+                        <option value="LME">LME</option>
+                    </select>
+                </div>
+
                 <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Pricing Type</label>
-                        <select
-                            x-model="productForm.pricing_type"
-                            class="w-full px-3 py-2 border border-slate-300 rounded-md focus:border-indigo-600 text-xs sm:text-sm focus:outline-none"
-                        >
-                            <option value="CUSTOM">CUSTOM</option>
-                            <option value="LME">LME</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Unit Price (<span x-text="currencyCode"></span>) *</label>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Rate *</label>
                         <input
                             type="number"
                             step="any"
                             x-model="productForm.unit_price"
-                            @input="productForm.total = (parseFloat(productForm.quantity) || 0) * (parseFloat(productForm.unit_price) || 0)"
+                            @input="productForm.total = (parseFloat(productForm.quantity) || 0) * ((parseFloat(productForm.unit_price) || 0) + (parseFloat(productForm.premium) || 0))"
+                            class="w-full px-3 py-2 border border-slate-300 rounded-md focus:border-indigo-600 text-xs sm:text-sm focus:outline-none"
+                        />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Premium</label>
+                        <input
+                            type="number"
+                            step="any"
+                            x-model="productForm.premium"
+                            @input="productForm.total = (parseFloat(productForm.quantity) || 0) * ((parseFloat(productForm.unit_price) || 0) + (parseFloat(productForm.premium) || 0))"
                             class="w-full px-3 py-2 border border-slate-300 rounded-md focus:border-indigo-600 text-xs sm:text-sm focus:outline-none"
                         />
                     </div>
@@ -1059,6 +1146,9 @@ function offerFormPage() {
         weights: @json(old('weights', $offer->weights ?? '')),
         paymentDescription: @json(old('payment_description', $offer->payment_description ?? '')),
         terms: @json(old('terms', $offer->terms ?? '')),
+        metaCompanyId: @json((string) old('meta_company_id', $effectiveMetaCompanyId ?? '')),
+        currencyId: @json((string) old('currency_id', $effectiveCurrencyId ?? '')),
+        incoterms: @json(old('incoterms', $effectiveIncoterms ?? '')),
         touched: {},
         errors: {},
         selectedContactId: @json((string) ($effectiveContactId ?? '')),
@@ -1100,13 +1190,24 @@ function offerFormPage() {
                 weights: 'You must enter weights',
                 paymentDescription: 'You must enter a payment description',
                 terms: 'You must enter terms',
+                metaCompanyId: 'You must select a Meta Company',
+                selectedContactId: 'You must select a contact name',
+                selectedAddressId: 'You must select a contact address',
+                selectedRepId: 'You must select a contact person',
+                currencyId: 'You must select a currency',
+                incoterms: 'You must enter incoterms',
             };
             const val = String(this[field] || '').trim();
             if (!val) this.errors[field] = messages[field] || 'This field is required';
             else delete this.errors[field];
         },
         validateAll() {
-            const fields = ['offerDate', 'offerType', 'offerSubject', 'deliveryPlan', 'weights', 'paymentDescription', 'terms'];
+            const fields = [
+                'offerDate', 'offerType', 'offerSubject', 'deliveryPlan',
+                'weights', 'paymentDescription', 'terms',
+                'metaCompanyId', 'selectedContactId', 'selectedAddressId',
+                'selectedRepId', 'currencyId', 'incoterms'
+            ];
             fields.forEach((f) => {
                 this.touched[f] = true;
                 this.validateField(f);
@@ -1124,6 +1225,12 @@ function offerFormPage() {
                     weights: 'weights',
                     paymentDescription: 'payment_description',
                     terms: 'terms',
+                    metaCompanyId: 'meta_company_id',
+                    selectedContactId: 'contact_id',
+                    selectedAddressId: 'address_id',
+                    selectedRepId: 'contact_representative_id',
+                    currencyId: 'currency_id',
+                    incoterms: 'incoterms',
                 };
                 const firstKey = Object.keys(idMap).find((k) => this.errors[k]);
                 this.$nextTick(() => {
@@ -1144,7 +1251,13 @@ function offerFormPage() {
                    String(this.deliveryPlan || '').trim() !== '' &&
                    String(this.weights || '').trim() !== '' &&
                    String(this.paymentDescription || '').trim() !== '' &&
-                   String(this.terms || '').trim() !== '';
+                   String(this.terms || '').trim() !== '' &&
+                   String(this.metaCompanyId || '').trim() !== '' &&
+                   String(this.selectedContactId || '').trim() !== '' &&
+                   String(this.selectedAddressId || '').trim() !== '' &&
+                   String(this.selectedRepId || '').trim() !== '' &&
+                   String(this.currencyId || '').trim() !== '' &&
+                   String(this.incoterms || '').trim() !== '';
         },
 
         get currentContact() {
@@ -1196,9 +1309,15 @@ function offerFormPage() {
                 id: Date.now(),
                 product_id: '',
                 item_name: '',
-                quantity: 1,
+                description: '',
+                add_description: '',
+                quality: '',
+                packing: '',
+                quantity: '',
                 uom: 'MT',
-                unit_price: 0,
+                price_description: '',
+                unit_price: '',
+                premium: 0,
                 total: 0,
                 pricing_type: 'CUSTOM',
             };
@@ -1212,9 +1331,15 @@ function offerFormPage() {
                 id: p.id || Date.now(),
                 product_id: p.product_id || '',
                 item_name: p.item_name || '',
+                description: p.description || '',
+                add_description: p.add_description || '',
+                quality: p.quality || '',
+                packing: p.packing || '',
                 quantity: p.quantity || 1,
                 uom: p.uom || 'MT',
+                price_description: p.price_description || '',
                 unit_price: p.unit_price || 0,
+                premium: p.premium || 0,
                 total: p.total || 0,
                 pricing_type: p.pricing_type || 'CUSTOM',
             };
@@ -1222,11 +1347,19 @@ function offerFormPage() {
         },
 
         saveProduct() {
-            if (!this.productForm.item_name && !this.productForm.product_id) {
-                alert('Please select or enter an Item name');
+            if (!this.productForm.product_id && !this.productForm.item_name) {
+                if (window.showToast) window.showToast('You must select a product', 'error');
                 return;
             }
-            this.productForm.total = (parseFloat(this.productForm.quantity) || 0) * (parseFloat(this.productForm.unit_price) || 0);
+            if (!this.productForm.quantity || parseFloat(this.productForm.quantity) <= 0) {
+                if (window.showToast) window.showToast('You must enter a quantity', 'error');
+                return;
+            }
+            if (this.productForm.unit_price === '' || this.productForm.unit_price === null) {
+                if (window.showToast) window.showToast('You must enter a rate', 'error');
+                return;
+            }
+            this.productForm.total = (parseFloat(this.productForm.quantity) || 0) * ((parseFloat(this.productForm.unit_price) || 0) + (parseFloat(this.productForm.premium) || 0));
             if (this.editingIndex !== null) {
                 this.products[this.editingIndex] = Object.assign({}, this.productForm);
             } else {
