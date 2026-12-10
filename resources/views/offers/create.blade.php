@@ -63,7 +63,7 @@
                 form="offer-form"
                 :class="canSave
                     ? 'bg-[#4f46e5] hover:bg-[#4338ca] text-white cursor-pointer'
-                    : 'bg-[#e2e8f0] text-slate-400 hover:bg-[#4f46e5] hover:text-white cursor-pointer'"
+                    : 'bg-[#4f46e5]/60 hover:bg-[#4f46e5] text-white cursor-pointer'"
                 class="inline-flex items-center px-6 py-2 text-xs font-semibold rounded-full shadow-xs transition-colors"
             >
                 Save
@@ -104,6 +104,8 @@
             id="offer-form"
             method="POST"
             action="{{ $offer->exists ? route('offers.update', $offer->id) : route('offers.store') }}"
+            novalidate
+            @submit="handleSubmit($event)"
             class="pt-6 space-y-6 max-w-4xl"
         >
             @csrf
@@ -123,22 +125,29 @@
 
                 <div class="flex items-center gap-3">
                     <!-- Offer date * with Calendar Icon -->
-                    <div class="relative w-48">
-                        <input
-                            type="text"
-                            name="offer_date"
-                            id="offer_date"
-                            value="{{ old('offer_date', $offer->offer_date ? \Carbon\Carbon::parse($offer->offer_date)->format('d/m/Y') : date('d/m/Y')) }}"
-                            class="peer w-full px-3.5 py-2.5 text-xs sm:text-sm border border-slate-300 rounded-md focus:border-indigo-600 bg-white text-slate-800 focus:outline-none transition-colors"
-                            placeholder="DD/MM/YYYY"
-                        />
-                        <label
-                            for="offer_date"
-                            class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                        >
-                            Offer date <span class="text-slate-400">*</span>
-                        </label>
-                        <span class="material-icons-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-base pointer-events-none">calendar_today</span>
+                    <div class="w-48">
+                        <div class="relative">
+                            <input
+                                type="text"
+                                name="offer_date"
+                                id="offer_date"
+                                x-model="offerDate"
+                                @input="touch('offerDate')"
+                                @blur="touch('offerDate')"
+                                :class="errors.offerDate ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                                class="peer w-full px-3.5 py-2.5 text-xs sm:text-sm border rounded-md bg-white text-slate-800 focus:outline-none transition-colors"
+                                placeholder="DD/MM/YYYY"
+                            />
+                            <label
+                                for="offer_date"
+                                :class="errors.offerDate ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                                class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal pointer-events-none transition-all"
+                            >
+                                Offer date <span class="text-slate-400">*</span>
+                            </label>
+                            <span class="material-icons-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-base pointer-events-none">calendar_today</span>
+                        </div>
+                        <p x-show="errors.offerDate" x-text="errors.offerDate" x-cloak class="text-xs text-red-500 mt-1"></p>
                     </div>
 
                     <!-- Right Side Vertical Action Strip Matching Screenshot 1 -->
@@ -180,21 +189,14 @@
                             x-transition
                             class="absolute right-10 top-0 w-44 bg-white border border-slate-200 rounded-lg shadow-lg z-30 py-1 text-xs text-slate-700"
                         >
-                            <form method="POST" action="{{ route('offers.status', $offer->id) }}">
-                                @csrf
-                                <input type="hidden" name="status" value="CANCELLED">
-                                <button type="submit" class="w-full flex items-center gap-2 px-3 py-2 hover:bg-slate-50 text-red-600 text-left cursor-pointer">
-                                    <span class="material-icons-outlined text-sm">cancel</span>
-                                    <span>Cancel Offer</span>
-                                </button>
-                            </form>
-                            <form method="POST" action="{{ route('offers.convert', $offer->id) }}">
-                                @csrf
-                                <button type="submit" class="w-full flex items-center gap-2 px-3 py-2 hover:bg-slate-50 text-emerald-600 text-left cursor-pointer">
-                                    <span class="material-icons-outlined text-sm">check_circle</span>
-                                    <span>Agree / Promote</span>
-                                </button>
-                            </form>
+                            <button type="button" @click="document.getElementById('cancel-offer-form').submit()" class="w-full flex items-center gap-2 px-3 py-2 hover:bg-slate-50 text-red-600 text-left cursor-pointer">
+                                <span class="material-icons-outlined text-sm">cancel</span>
+                                <span>Cancel Offer</span>
+                            </button>
+                            <button type="button" @click="document.getElementById('convert-offer-form').submit()" class="w-full flex items-center gap-2 px-3 py-2 hover:bg-slate-50 text-emerald-600 text-left cursor-pointer">
+                                <span class="material-icons-outlined text-sm">check_circle</span>
+                                <span>Agree / Promote</span>
+                            </button>
                         </div>
                         @endif
                     </div>
@@ -202,45 +204,56 @@
             </div>
 
             <!-- Field 1: Type * (Dropdown) -->
-            <div class="relative">
-                <select
-                    name="type"
-                    id="type"
-                    x-model="offerType"
-                    required
-                    class="peer w-full px-3.5 py-3 rounded-md border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors appearance-none cursor-pointer"
-                >
-                    <option value=""></option>
-                    <option value="SELL" {{ old('type', $offer->type) === 'SELL' ? 'selected' : '' }}>Sales</option>
-                    <option value="BUY" {{ old('type', $offer->type) === 'BUY' ? 'selected' : '' }}>Purchase</option>
-                </select>
-                <label
-                    for="type"
-                    class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                >
-                    Type <span class="text-slate-400">*</span>
-                </label>
-                <span class="material-icons-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">arrow_drop_down</span>
+            <div>
+                <div class="relative">
+                    <select
+                        name="type"
+                        id="type"
+                        x-model="offerType"
+                        @change="touch('offerType')"
+                        @blur="touch('offerType')"
+                        :class="errors.offerType ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                        class="peer w-full px-3.5 py-3 rounded-md border bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors appearance-none cursor-pointer"
+                    >
+                        <option value=""></option>
+                        <option value="SELL" {{ old('type', $offer->type) === 'SELL' ? 'selected' : '' }}>Sales</option>
+                        <option value="BUY" {{ old('type', $offer->type) === 'BUY' ? 'selected' : '' }}>Purchase</option>
+                    </select>
+                    <label
+                        for="type"
+                        :class="errors.offerType ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                        class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal pointer-events-none transition-all"
+                    >
+                        Type <span class="text-slate-400">*</span>
+                    </label>
+                    <span class="material-icons-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">arrow_drop_down</span>
+                </div>
+                <p x-show="errors.offerType" x-text="errors.offerType" x-cloak class="text-xs text-red-500 mt-1"></p>
             </div>
 
             <!-- Field 2: Subject * -->
-            <div class="relative">
-                <input
-                    type="text"
-                    name="subject"
-                    id="subject"
-                    x-model="offerSubject"
-                    required
-                    value="{{ old('subject', $offer->subject ?? '') }}"
-                    class="peer w-full px-3.5 py-3 rounded-md border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors"
-                    placeholder="Subject"
-                />
-                <label
-                    for="subject"
-                    class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                >
-                    Subject <span class="text-slate-400">*</span>
-                </label>
+            <div>
+                <div class="relative">
+                    <input
+                        type="text"
+                        name="subject"
+                        id="subject"
+                        x-model="offerSubject"
+                        @input="touch('offerSubject')"
+                        @blur="touch('offerSubject')"
+                        :class="errors.offerSubject ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                        class="peer w-full px-3.5 py-3 rounded-md border bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors"
+                        placeholder="Subject"
+                    />
+                    <label
+                        for="subject"
+                        :class="errors.offerSubject ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                        class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal pointer-events-none transition-all"
+                    >
+                        Subject <span class="text-slate-400">*</span>
+                    </label>
+                </div>
+                <p x-show="errors.offerSubject" x-text="errors.offerSubject" x-cloak class="text-xs text-red-500 mt-1"></p>
             </div>
 
             <!-- Field 3: Description -->
@@ -278,21 +291,28 @@
             </div>
 
             <!-- Field 5: Delivery Plan * -->
-            <div class="relative">
-                <input
-                    type="text"
-                    name="delivery_plan"
-                    id="delivery_plan"
-                    value="{{ old('delivery_plan', $offer->delivery_plan ?? '') }}"
-                    class="peer w-full px-3.5 py-3 rounded-md border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors"
-                    placeholder="Delivery Plan"
-                />
-                <label
-                    for="delivery_plan"
-                    class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                >
-                    Delivery Plan <span class="text-slate-400">*</span>
-                </label>
+            <div>
+                <div class="relative">
+                    <input
+                        type="text"
+                        name="delivery_plan"
+                        id="delivery_plan"
+                        x-model="deliveryPlan"
+                        @input="touch('deliveryPlan')"
+                        @blur="touch('deliveryPlan')"
+                        :class="errors.deliveryPlan ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                        class="peer w-full px-3.5 py-3 rounded-md border bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors"
+                        placeholder="Delivery Plan"
+                    />
+                    <label
+                        for="delivery_plan"
+                        :class="errors.deliveryPlan ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                        class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal pointer-events-none transition-all"
+                    >
+                        Delivery Plan <span class="text-slate-400">*</span>
+                    </label>
+                </div>
+                <p x-show="errors.deliveryPlan" x-text="errors.deliveryPlan" x-cloak class="text-xs text-red-500 mt-1"></p>
             </div>
 
             <!-- Field 6: Quotational Period -->
@@ -314,57 +334,78 @@
             </div>
 
             <!-- Field 7: Weights * -->
-            <div class="relative">
-                <input
-                    type="text"
-                    name="weights"
-                    id="weights"
-                    value="{{ old('weights', $offer->weights ?? '') }}"
-                    class="peer w-full px-3.5 py-3 rounded-md border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors"
-                    placeholder="Weights"
-                />
-                <label
-                    for="weights"
-                    class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                >
-                    Weights <span class="text-slate-400">*</span>
-                </label>
+            <div>
+                <div class="relative">
+                    <input
+                        type="text"
+                        name="weights"
+                        id="weights"
+                        x-model="weights"
+                        @input="touch('weights')"
+                        @blur="touch('weights')"
+                        :class="errors.weights ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                        class="peer w-full px-3.5 py-3 rounded-md border bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors"
+                        placeholder="Weights"
+                    />
+                    <label
+                        for="weights"
+                        :class="errors.weights ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                        class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal pointer-events-none transition-all"
+                    >
+                        Weights <span class="text-slate-400">*</span>
+                    </label>
+                </div>
+                <p x-show="errors.weights" x-text="errors.weights" x-cloak class="text-xs text-red-500 mt-1"></p>
             </div>
 
             <!-- Field 8: Payment description * -->
-            <div class="relative">
-                <input
-                    type="text"
-                    name="payment_description"
-                    id="payment_description"
-                    value="{{ old('payment_description', $offer->payment_description ?? '') }}"
-                    class="peer w-full px-3.5 py-3 rounded-md border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors"
-                    placeholder="Payment description"
-                />
-                <label
-                    for="payment_description"
-                    class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                >
-                    Payment description <span class="text-slate-400">*</span>
-                </label>
+            <div>
+                <div class="relative">
+                    <input
+                        type="text"
+                        name="payment_description"
+                        id="payment_description"
+                        x-model="paymentDescription"
+                        @input="touch('paymentDescription')"
+                        @blur="touch('paymentDescription')"
+                        :class="errors.paymentDescription ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                        class="peer w-full px-3.5 py-3 rounded-md border bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors"
+                        placeholder="Payment description"
+                    />
+                    <label
+                        for="payment_description"
+                        :class="errors.paymentDescription ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                        class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal pointer-events-none transition-all"
+                    >
+                        Payment description <span class="text-slate-400">*</span>
+                    </label>
+                </div>
+                <p x-show="errors.paymentDescription" x-text="errors.paymentDescription" x-cloak class="text-xs text-red-500 mt-1"></p>
             </div>
 
             <!-- Field 9: Terms * -->
-            <div class="relative">
-                <input
-                    type="text"
-                    name="terms"
-                    id="terms"
-                    value="{{ old('terms', $offer->terms ?? '') }}"
-                    class="peer w-full px-3.5 py-3 rounded-md border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors"
-                    placeholder="Terms"
-                />
-                <label
-                    for="terms"
-                    class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal text-slate-500 peer-focus:text-indigo-600 pointer-events-none transition-all"
-                >
-                    Terms <span class="text-slate-400">*</span>
-                </label>
+            <div>
+                <div class="relative">
+                    <input
+                        type="text"
+                        name="terms"
+                        id="terms"
+                        x-model="terms"
+                        @input="touch('terms')"
+                        @blur="touch('terms')"
+                        :class="errors.terms ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                        class="peer w-full px-3.5 py-3 rounded-md border bg-white text-slate-800 text-xs sm:text-sm focus:outline-none transition-colors"
+                        placeholder="Terms"
+                    />
+                    <label
+                        for="terms"
+                        :class="errors.terms ? 'text-red-500' : 'text-slate-500 peer-focus:text-indigo-600'"
+                        class="absolute left-2.5 -top-2 bg-white px-1 text-[11px] font-normal pointer-events-none transition-all"
+                    >
+                        Terms <span class="text-slate-400">*</span>
+                    </label>
+                </div>
+                <p x-show="errors.terms" x-text="errors.terms" x-cloak class="text-xs text-red-500 mt-1"></p>
             </div>
 
             <!-- Field 10: Extra information -->
@@ -994,6 +1035,15 @@
             </div>
         </div>
     </div>
+    @if($offer->exists)
+        <form id="cancel-offer-form" method="POST" action="{{ route('offers.status', $offer->id) }}" class="hidden">
+            @csrf
+            <input type="hidden" name="status" value="CANCELLED">
+        </form>
+        <form id="convert-offer-form" method="POST" action="{{ route('offers.convert', $offer->id) }}" class="hidden">
+            @csrf
+        </form>
+    @endif
 </div>
 @endsection
 
@@ -1002,8 +1052,15 @@
 function offerFormPage() {
     return {
         contactsData: @json($contactsPayload),
+        offerDate: @json(old('offer_date', $offer->offer_date ? \Carbon\Carbon::parse($offer->offer_date)->format('d/m/Y') : date('d/m/Y'))),
         offerType: @json(old('type', $offer->type ?? '')),
         offerSubject: @json(old('subject', $offer->subject ?? '')),
+        deliveryPlan: @json(old('delivery_plan', $offer->delivery_plan ?? '')),
+        weights: @json(old('weights', $offer->weights ?? '')),
+        paymentDescription: @json(old('payment_description', $offer->payment_description ?? '')),
+        terms: @json(old('terms', $offer->terms ?? '')),
+        touched: {},
+        errors: {},
         selectedContactId: @json((string) ($effectiveContactId ?? '')),
         selectedAddressId: @json((string) ($effectiveAddressId ?? '')),
         selectedRepId: @json((string) ($effectiveContactRepresentativeId ?? '')),
@@ -1030,8 +1087,64 @@ function offerFormPage() {
         docTitle: @json('OFFER_' . $offerDocCode),
         docContent: @json('<html><body><h2>Offer ' . $offerDocCode . '</h2><p>Subject: ' . ($offer->subject ?? '') . '</p><p>Delivery: ' . ($offer->delivery_plan ?? '') . '</p></body></html>'),
 
+        touch(field) {
+            this.touched[field] = true;
+            this.validateField(field);
+        },
+        validateField(field) {
+            const messages = {
+                offerDate: 'You must enter a date',
+                offerType: 'You must enter a type of contract',
+                offerSubject: 'You must enter a subject',
+                deliveryPlan: 'You must enter a delivery plan',
+                weights: 'You must enter weights',
+                paymentDescription: 'You must enter a payment description',
+                terms: 'You must enter terms',
+            };
+            const val = String(this[field] || '').trim();
+            if (!val) this.errors[field] = messages[field] || 'This field is required';
+            else delete this.errors[field];
+        },
+        validateAll() {
+            const fields = ['offerDate', 'offerType', 'offerSubject', 'deliveryPlan', 'weights', 'paymentDescription', 'terms'];
+            fields.forEach((f) => {
+                this.touched[f] = true;
+                this.validateField(f);
+            });
+            return Object.keys(this.errors).length === 0;
+        },
+        handleSubmit(event) {
+            if (!this.validateAll()) {
+                event.preventDefault();
+                const idMap = {
+                    offerDate: 'offer_date',
+                    offerType: 'type',
+                    offerSubject: 'subject',
+                    deliveryPlan: 'delivery_plan',
+                    weights: 'weights',
+                    paymentDescription: 'payment_description',
+                    terms: 'terms',
+                };
+                const firstKey = Object.keys(idMap).find((k) => this.errors[k]);
+                this.$nextTick(() => {
+                    if (firstKey) {
+                        const el = document.getElementById(idMap[firstKey]);
+                        if (el) el.focus();
+                    }
+                    if (firstKey && window.showToast) {
+                        window.showToast(this.errors[firstKey], 'error');
+                    }
+                });
+            }
+        },
         get canSave() {
-            return String(this.offerType || '').trim() !== '' && String(this.offerSubject || '').trim() !== '';
+            return String(this.offerDate || '').trim() !== '' &&
+                   String(this.offerType || '').trim() !== '' &&
+                   String(this.offerSubject || '').trim() !== '' &&
+                   String(this.deliveryPlan || '').trim() !== '' &&
+                   String(this.weights || '').trim() !== '' &&
+                   String(this.paymentDescription || '').trim() !== '' &&
+                   String(this.terms || '').trim() !== '';
         },
 
         get currentContact() {

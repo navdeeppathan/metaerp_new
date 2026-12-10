@@ -54,8 +54,26 @@ class WebOfferController extends Controller
             $perPage = 10;
         }
 
-        $offers = $query->orderBy('id', 'desc')->paginate($perPage)->withQueryString();
-        return view('offers.index', compact('offers'));
+        $codeCol = \Illuminate\Support\Facades\Schema::hasColumn('offer', 'order_code') ? 'order_code' : 'code';
+        $contractCodeCol = \Illuminate\Support\Facades\Schema::hasColumn('offer', 'contract_order_code_when_promoted')
+            ? 'contract_order_code_when_promoted'
+            : 'contract_code';
+        $allowedSorts = [
+            'id' => 'id',
+            'status' => 'status',
+            'type' => 'type',
+            'subject' => 'subject',
+            'code' => $codeCol,
+            'contract_code' => $contractCodeCol,
+        ];
+        $sort = $request->input('sort', 'id');
+        if (!array_key_exists($sort, $allowedSorts)) {
+            $sort = 'id';
+        }
+        $dir = strtolower((string) $request->input('dir', 'desc')) === 'asc' ? 'asc' : 'desc';
+
+        $offers = $query->orderBy($allowedSorts[$sort], $dir)->paginate($perPage)->withQueryString();
+        return view('offers.index', compact('offers', 'sort', 'dir'));
     }
 
     public function create()
@@ -154,16 +172,24 @@ class WebOfferController extends Controller
     {
         $validated = $request->validate([
             'type' => 'required|string',
-            'offer_date' => 'nullable|string',
+            'offer_date' => 'required|string',
             'subject' => 'required|string|max:255',
             'description' => 'nullable|string',
             'internal_notes' => 'nullable|string',
-            'delivery_plan' => 'nullable|string',
+            'delivery_plan' => 'required|string',
             'quotational_period' => 'nullable|string',
-            'weights' => 'nullable|string',
-            'payment_description' => 'nullable|string',
-            'terms' => 'nullable|string',
+            'weights' => 'required|string',
+            'payment_description' => 'required|string',
+            'terms' => 'required|string',
             'extra_information' => 'nullable|string',
+        ], [
+            'type.required' => 'You must enter a type of contract',
+            'offer_date.required' => 'You must enter a date',
+            'subject.required' => 'You must enter a subject',
+            'delivery_plan.required' => 'You must enter a delivery plan',
+            'weights.required' => 'You must enter weights',
+            'payment_description.required' => 'You must enter a payment description',
+            'terms.required' => 'You must enter terms',
         ]);
 
         $maxId = Offer::max('id') ?? 21;
@@ -266,12 +292,30 @@ class WebOfferController extends Controller
             ]);
         } catch (\Throwable $e) {}
 
-        return redirect()->route('offers.show', $offer->id)->with('success', 'Offer data have been saved');
+        return redirect()->route('offers.index')->with('success', 'Offer data have been saved');
     }
 
     public function update(Request $request, $id)
     {
         $offer = Offer::findOrFail($id);
+
+        $request->validate([
+            'type' => 'required|string',
+            'offer_date' => 'required|string',
+            'subject' => 'required|string|max:255',
+            'delivery_plan' => 'required|string',
+            'weights' => 'required|string',
+            'payment_description' => 'required|string',
+            'terms' => 'required|string',
+        ], [
+            'type.required' => 'You must enter a type of contract',
+            'offer_date.required' => 'You must enter a date',
+            'subject.required' => 'You must enter a subject',
+            'delivery_plan.required' => 'You must enter a delivery plan',
+            'weights.required' => 'You must enter weights',
+            'payment_description.required' => 'You must enter a payment description',
+            'terms.required' => 'You must enter terms',
+        ]);
 
         // 1. Only fields that belong to the `offer` table
         $offerFields = [
@@ -384,7 +428,7 @@ class WebOfferController extends Controller
             ]);
         } catch (\Throwable $e) {}
 
-        return redirect()->route('offers.show', $offer->id)->with('success', 'Offer data have been saved');
+        return redirect()->route('offers.index')->with('success', 'Offer data have been saved');
     }
 
     public function destroy($id)
@@ -420,6 +464,10 @@ class WebOfferController extends Controller
             $offer->close_date = now();
         }
         $offer->save();
+
+        if ($status === 'CANCELLED') {
+            return redirect()->route('offers.index')->with('success', "Offer marked as {$status}");
+        }
 
         return redirect()->route('offers.show', $offer->id)->with('success', "Offer marked as {$status}");
     }
