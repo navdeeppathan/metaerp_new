@@ -32,8 +32,7 @@
 
             <button type="button" 
                     @click="submitForm()"
-                    :disabled="!name.trim()"
-                    :class="name.trim() ? 'bg-[#4f46e5] hover:bg-[#4338ca] text-white cursor-pointer shadow-2xs' : 'bg-[#e2e8f0] text-slate-400 cursor-not-allowed'"
+                    :class="isFormValid ? 'bg-[#4f46e5] hover:bg-[#4338ca] text-white cursor-pointer shadow-2xs' : 'bg-[#4f46e5]/60 hover:bg-[#4f46e5] text-white cursor-pointer'"
                     class="px-6 py-1.5 rounded-full font-semibold text-xs transition">
                 Save
             </button>
@@ -54,9 +53,19 @@
         </div>
     </div>
 
+    @if(isset($errors) && $errors->any())
+        <div class="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-medium">
+            <ul class="list-disc pl-4 space-y-1">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <!-- Form Container -->
     <div class="bg-white rounded-xl shadow-xs border border-slate-100 p-6 md:p-8 space-y-6">
-        <form id="accessGroupFormElement" action="{{ isset($group) ? route('accessgroups.update', $group->id) : route('accessgroups.store') }}" method="POST" class="space-y-6">
+        <form id="accessGroupFormElement" action="{{ isset($group) ? route('accessgroups.update', $group->id) : route('accessgroups.store') }}" method="POST" novalidate class="space-y-6">
             @csrf
             @if(isset($group))
                 @method('PUT')
@@ -66,16 +75,23 @@
             <input type="hidden" name="rules" :value="JSON.stringify(rules)">
 
             <!-- Row 1: Group Name (Material Notch Field) -->
-            <div class="relative border border-slate-300 rounded-md px-3 pt-2.5 pb-2 bg-white focus-within:border-indigo-600 focus-within:ring-1 focus-within:ring-indigo-600 transition">
-                <label class="absolute -top-2 left-2 bg-white px-1 text-[11px] text-slate-500 font-medium leading-none">
-                    Name *
-                </label>
-                <input type="text" 
-                       name="name" 
-                       x-model="name"
-                       required 
-                       placeholder=""
-                       class="w-full bg-transparent text-xs text-slate-900 focus:outline-none">
+            <div>
+                <div :class="errors.name ? 'border-red-500 focus-within:border-red-500 focus-within:ring-red-500' : 'border-slate-300 focus-within:border-indigo-600 focus-within:ring-indigo-600'"
+                     class="relative border rounded-md px-3 pt-2.5 pb-2 bg-white focus-within:ring-1 transition">
+                    <label :class="errors.name ? 'text-red-500' : 'text-slate-500'"
+                           class="absolute -top-2 left-2 bg-white px-1 text-[11px] font-medium leading-none">
+                        Name *
+                    </label>
+                    <input type="text" 
+                           name="name" 
+                           id="name"
+                           x-model="name"
+                           @input="handleNameInput($event)"
+                           @blur="touch('name')"
+                           placeholder=""
+                           class="w-full bg-transparent text-xs text-slate-900 focus:outline-none">
+                </div>
+                <p x-show="errors.name" x-text="errors.name" x-cloak class="text-xs text-red-500 mt-1"></p>
             </div>
 
             <!-- Row 2: Module & Access Type Selectors -->
@@ -151,7 +167,9 @@
 <script>
 function accessGroupForm() {
     return {
-        name: @json(isset($group) ? $group->name : ''),
+        name: @json(old('name', isset($group) ? $group->name : '')),
+        touched: {},
+        errors: {},
         selectedModule: '',
         selectedAccessType: '',
         moduleLabels: @json($modules),
@@ -186,8 +204,41 @@ function accessGroupForm() {
             this.rules.splice(idx, 1);
         },
 
+        handleNameInput(event) {
+            const cleaned = (event.target.value || '').replace(/[0-9]/g, '');
+            if (cleaned !== event.target.value) {
+                event.target.value = cleaned;
+            }
+            this.name = cleaned;
+            this.touch('name');
+        },
+        touch(field) {
+            this.touched[field] = true;
+            this.validateField(field);
+        },
+        validateField(field) {
+            if (field === 'name') {
+                const v = (this.name || '').trim();
+                if (!v) this.errors.name = 'You must enter an accessGroup name';
+                else if (/[0-9]/.test(v) || !/^[A-Za-z\s\-_&().\/]+$/.test(v)) this.errors.name = 'The accessGroup name must contain only letters and valid name characters (no numbers)';
+                else if (v.length < 5) this.errors.name = 'The accessGroup name must be at least 5 characters';
+                else delete this.errors.name;
+            }
+        },
+        get isFormValid() {
+            const v = (this.name || '').trim();
+            return v.length >= 5 && /^[A-Za-z\s\-_&().\/]+$/.test(v);
+        },
         submitForm() {
-            if (!this.name.trim()) return;
+            this.touch('name');
+            if (Object.keys(this.errors).length > 0) {
+                const el = document.getElementById('name');
+                if (el) el.focus();
+                if (window.showToast && this.errors.name) {
+                    window.showToast(this.errors.name, 'error');
+                }
+                return;
+            }
             document.getElementById('accessGroupFormElement').submit();
         }
     };

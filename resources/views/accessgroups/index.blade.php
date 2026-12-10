@@ -14,6 +14,12 @@
                 @if(request()->filled('per_page'))
                     <input type="hidden" name="per_page" value="{{ request('per_page') }}">
                 @endif
+                @if(request()->filled('sort'))
+                    <input type="hidden" name="sort" value="{{ request('sort') }}">
+                @endif
+                @if(request()->filled('dir'))
+                    <input type="hidden" name="dir" value="{{ request('dir') }}">
+                @endif
                 <span class="material-icons-outlined absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-lg pointer-events-none">search</span>
                 <input
                     type="text"
@@ -51,8 +57,23 @@
                             'label' => 'Name',
                             'action' => route('accessgroups.bulk-destroy'),
                             'allowed' => auth()->user()?->hasPermission('ACCESS_CONTROL', 'FULL') ?? false,
+                            'sortField' => 'name',
+                            'currentSort' => $sort ?? 'id',
+                            'currentDir' => $dir ?? 'asc',
                         ])
-                        <th class="py-4 px-6 font-semibold text-slate-800 text-xs sm:text-sm text-center w-28">Active</th>
+                        @php
+                            $isActiveSorted = ($sort ?? 'id') === 'active';
+                            $nextActiveDir = ($isActiveSorted && ($dir ?? 'asc') === 'asc') ? 'desc' : 'asc';
+                            $activeHref = request()->fullUrlWithQuery(['sort' => 'active', 'dir' => $nextActiveDir, 'page' => 1]);
+                        @endphp
+                        <th class="py-4 px-6 font-semibold text-slate-800 text-xs sm:text-sm text-center w-28">
+                            <a href="{{ $activeHref }}" class="inline-flex items-center justify-center gap-1 group hover:text-indigo-600 transition-colors">
+                                <span>Active</span>
+                                <span class="material-icons text-sm leading-none {{ $isActiveSorted ? 'text-indigo-600' : 'text-slate-400 opacity-0 group-hover:opacity-100' }} transition-opacity">
+                                    {{ ($isActiveSorted && ($dir ?? 'asc') === 'desc') ? 'arrow_downward' : 'arrow_upward' }}
+                                </span>
+                            </a>
+                        </th>
                     </tr>
                 </thead>
                 <tbody class="text-xs sm:text-sm">

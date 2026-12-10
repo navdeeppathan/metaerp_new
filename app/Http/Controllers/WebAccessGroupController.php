@@ -47,9 +47,20 @@ class WebAccessGroupController extends Controller
             $perPage = 10;
         }
 
-        $groups = $query->orderBy('id')->paginate($perPage)->withQueryString();
+        $allowedSorts = [
+            'id' => 'id',
+            'name' => 'name',
+            'active' => 'active',
+        ];
+        $sort = $request->input('sort', 'id');
+        if (!array_key_exists($sort, $allowedSorts)) {
+            $sort = 'id';
+        }
+        $dir = strtolower((string) $request->input('dir', 'asc')) === 'desc' ? 'desc' : 'asc';
 
-        return view('accessgroups.index', compact('groups'));
+        $groups = $query->orderBy($allowedSorts[$sort], $dir)->paginate($perPage)->withQueryString();
+
+        return view('accessgroups.index', compact('groups', 'sort', 'dir'));
     }
 
     public function create()
@@ -72,7 +83,11 @@ class WebAccessGroupController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
+            'name' => ['required', 'string', 'min:5', 'max:255', 'regex:/^[A-Za-z\s\-_&().\/]+$/'],
+        ], [
+            'name.required' => 'You must enter an accessGroup name',
+            'name.min' => 'The accessGroup name must be at least 5 characters',
+            'name.regex' => 'The accessGroup name must contain only letters and valid name characters (no numbers)',
         ]);
 
         $group = AccessGroup::create([
@@ -125,7 +140,14 @@ class WebAccessGroupController extends Controller
     public function update(Request $request, $id)
     {
         $group = AccessGroup::findOrFail($id);
-        $group->update(['name' => $request->input('name')]);
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'min:5', 'max:255', 'regex:/^[A-Za-z\s\-_&().\/]+$/'],
+        ], [
+            'name.required' => 'You must enter an accessGroup name',
+            'name.min' => 'The accessGroup name must be at least 5 characters',
+            'name.regex' => 'The accessGroup name must contain only letters and valid name characters (no numbers)',
+        ]);
+        $group->update(['name' => $validated['name']]);
 
         $group->accessList()->delete();
 
