@@ -320,6 +320,12 @@ class WebContactController extends Controller
             if (trim((string) ($addrData['city'] ?? '')) === '') {
                 $errors["addresses.{$idx}.city"] = "Address #{$num}: City is required";
             }
+            if (trim((string) ($cp['name'] ?? '')) === '') {
+                $errors["addresses.{$idx}.contact_person.name"] = "Address #{$num}: Contact Name is required";
+            }
+            if (trim((string) ($cp['phone'] ?? '')) === '') {
+                $errors["addresses.{$idx}.contact_person.phone"] = "Address #{$num}: Phone number is required";
+            }
         }
 
         return $errors;

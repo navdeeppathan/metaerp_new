@@ -13,7 +13,7 @@
                 'addressName' => $a->address_name ?? $a->addressName ?? '',
                 'addressLine1' => $a->address_line1 ?? $a->addressLine1 ?? '',
                 'addressLine2' => $a->address_line2 ?? $a->addressLine2 ?? '',
-                'country_id' => $a->country_id ?? '',
+                'country_id' => (string) ($a->country_id ?: $contact->country_id ?: ''),
                 'state' => $a->state ?? '',
                 'city' => $a->city ?? '',
                 'postalCode' => $a->postal_code ?? $a->postalCode ?? '',
@@ -611,7 +611,7 @@
                                     >
                                         <option value="">Country</option>
                                         @foreach($countries as $cntry)
-                                            <option value="{{ $cntry->id }}">{{ $cntry->name }}</option>
+                                            <option value="{{ $cntry->id }}" :selected="String(addr.country_id) === '{{ $cntry->id }}'">{{ $cntry->name }}</option>
                                         @endforeach
                                     </select>
                                     <label
@@ -729,20 +729,29 @@
 
                             <!-- Row 1: Name * + Job title -->
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div class="relative">
+                                <div>
                                     <div class="relative">
                                         <span class="material-icons text-slate-500 text-lg absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">location_on</span>
                                         <input
                                             type="text"
                                             :name="'addresses[' + aIdx + '][contact_person][name]'"
+                                            :id="'addr_cp_name_' + aIdx"
                                             x-model="addr.contact_person.name"
-                                            class="peer w-full pl-9 pr-3.5 py-3 rounded border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none transition-colors"
+                                            @input="touchAddress(aIdx, 'cp_name')"
+                                            @blur="touchAddress(aIdx, 'cp_name')"
+                                            :class="addrErr(aIdx, 'cp_name') ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                                            class="peer w-full pl-9 pr-3.5 py-3 rounded border bg-white text-slate-800 text-sm focus:outline-none transition-colors"
                                             placeholder="Name"
                                         />
+                                        <label
+                                            :for="'addr_cp_name_' + aIdx"
+                                            :class="addrErr(aIdx, 'cp_name') ? 'text-red-500' : 'text-slate-500'"
+                                            class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal pointer-events-none"
+                                        >
+                                            Name <span class="text-slate-400">*</span>
+                                        </label>
                                     </div>
-                                    <label class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-slate-500 pointer-events-none">
-                                        Name <span class="text-slate-400">*</span>
-                                    </label>
+                                    <p x-show="addrErr(aIdx, 'cp_name')" x-text="addrErr(aIdx, 'cp_name')" x-cloak class="text-xs text-red-500 mt-1"></p>
                                 </div>
 
                                 <div class="relative">
@@ -778,17 +787,28 @@
 
                             <!-- Row 3: Phone number * + Phone number 2 -->
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div class="relative">
-                                    <input
-                                        type="text"
-                                        :name="'addresses[' + aIdx + '][contact_person][phone]'"
-                                        x-model="addr.contact_person.phone"
-                                        class="peer w-full px-3.5 py-3 rounded border border-slate-300 focus:border-indigo-600 bg-white text-slate-800 text-sm focus:outline-none transition-colors"
-                                        placeholder="Phone number"
-                                    />
-                                    <label class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal text-slate-500 pointer-events-none">
-                                        Phone number <span class="text-slate-400">*</span>
-                                    </label>
+                                <div>
+                                    <div class="relative">
+                                        <input
+                                            type="text"
+                                            :name="'addresses[' + aIdx + '][contact_person][phone]'"
+                                            :id="'addr_cp_phone_' + aIdx"
+                                            x-model="addr.contact_person.phone"
+                                            @input="touchAddress(aIdx, 'cp_phone')"
+                                            @blur="touchAddress(aIdx, 'cp_phone')"
+                                            :class="addrErr(aIdx, 'cp_phone') ? 'border-red-500 focus:border-red-500' : 'border-slate-300 focus:border-indigo-600'"
+                                            class="peer w-full px-3.5 py-3 rounded border bg-white text-slate-800 text-sm focus:outline-none transition-colors"
+                                            placeholder="Phone number"
+                                        />
+                                        <label
+                                            :for="'addr_cp_phone_' + aIdx"
+                                            :class="addrErr(aIdx, 'cp_phone') ? 'text-red-500' : 'text-slate-500'"
+                                            class="absolute left-2.5 -top-2.5 bg-white px-1 text-xs font-normal pointer-events-none"
+                                        >
+                                            Phone number <span class="text-slate-400">*</span>
+                                        </label>
+                                    </div>
+                                    <p x-show="addrErr(aIdx, 'cp_phone')" x-text="addrErr(aIdx, 'cp_phone')" x-cloak class="text-xs text-red-500 mt-1"></p>
                                 </div>
 
                                 <div class="relative">
@@ -1096,12 +1116,17 @@ function contactFormPage() {
             const addr = this.addresses[idx];
             if (!addr) return;
             const key = `${idx}.${field}`;
-            const val = String(addr[field] || '').trim();
+            let raw = addr[field];
+            if (field === 'cp_name') raw = addr.contact_person ? addr.contact_person.name : '';
+            else if (field === 'cp_phone') raw = addr.contact_person ? addr.contact_person.phone : '';
+            const val = String(raw || '').trim();
             const labels = {
                 addressName: 'You must enter an address name',
                 addressLine1: 'You must enter address line 1',
                 country_id: 'You must select a country',
                 city: 'You must enter a city',
+                cp_name: 'You must enter a contact name',
+                cp_phone: 'You must enter a phone number',
             };
             if (!val) this.addressErrors[key] = labels[field] || 'This field is required';
             else delete this.addressErrors[key];
@@ -1120,7 +1145,7 @@ function contactFormPage() {
             this.addressErrors = {};
             this.addresses.forEach((addr, idx) => {
                 if (this.hasAddressData(addr) || this.activeTab === 'addresses' || this.addresses.length > 1) {
-                    ['addressName', 'addressLine1', 'country_id', 'city'].forEach((f) => {
+                    ['addressName', 'addressLine1', 'country_id', 'city', 'cp_name', 'cp_phone'].forEach((f) => {
                         this.validateAddressField(idx, f);
                     });
                 }
@@ -1149,6 +1174,8 @@ function contactFormPage() {
                         addressLine1: `addr_l1_${idx}`,
                         country_id: `addr_cntry_${idx}`,
                         city: `addr_city_${idx}`,
+                        cp_name: `addr_cp_name_${idx}`,
+                        cp_phone: `addr_cp_phone_${idx}`,
                     };
                     this.activeTab = 'addresses';
                     this.$nextTick(() => {

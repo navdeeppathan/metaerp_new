@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Log;
 use App\Models\Template;
+use App\Services\AuditLogService;
 use Illuminate\Http\Request;
 
 class WebTemplateController extends Controller
@@ -40,8 +42,13 @@ class WebTemplateController extends Controller
     public function show($id)
     {
         $template = Template::with(['language', 'country'])->findOrFail($id);
+        $activities = Log::with('user')
+            ->where('module', 'TEMPLATE')
+            ->where('data_id', $template->id)
+            ->orderByDesc('date_time')
+            ->get();
 
-        return view('templates.show', compact('template'));
+        return view('templates.show', compact('template', 'activities'));
     }
 
     public function update(Request $request, $id)
@@ -60,6 +67,8 @@ class WebTemplateController extends Controller
         }
         
         $template->save();
+
+        app(AuditLogService::class)->register('TEMPLATE', $template->id, 'UPDATED');
 
         if ($request->wantsJson()) {
             return response()->json([
