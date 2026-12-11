@@ -149,4 +149,106 @@ class Log extends Model
         $foreignKey = (!empty($cols) && in_array('user_id', $cols)) ? 'user_id' : 'userId';
         return $this->belongsTo(User::class, $foreignKey, 'id');
     }
+
+    public function getReadableHistoryAttribute(): array
+    {
+        $raw = trim((string) ($this->history ?? ''));
+        if ($raw === '') {
+            return [];
+        }
+
+        $decoded = json_decode($raw, true);
+        if (json_last_error() !== JSON_ERROR_NONE || !is_array($decoded)) {
+            return [$raw];
+        }
+
+        $lines = [];
+        $updatedFields = [];
+
+        foreach ($decoded as $item) {
+            if (is_array($item) && isset($item['field'])) {
+                $label = static::formatFieldLabel((string) $item['field']);
+                $oldVal = static::formatHistoryValue($item['oldValue'] ?? null);
+                $newVal = static::formatHistoryValue($item['newValue'] ?? null);
+
+                if ($oldVal !== '' && $newVal !== '') {
+                    $lines[] = "{$label}: changed from \"{$oldVal}\" to \"{$newVal}\"";
+                } elseif ($newVal !== '') {
+                    $lines[] = "{$label}: set to \"{$newVal}\"";
+                } elseif ($oldVal !== '') {
+                    $lines[] = "{$label}: cleared (was \"{$oldVal}\")";
+                } else {
+                    $lines[] = "{$label} updated";
+                }
+            } elseif (is_string($item) && trim($item) !== '') {
+                $label = static::formatFieldLabel($item);
+                if (!in_array($label, $updatedFields, true)) {
+                    $updatedFields[] = $label;
+                }
+            }
+        }
+
+        if (!empty($updatedFields)) {
+            $lines[] = 'Updated fields: ' . implode(', ', $updatedFields);
+        }
+
+        return $lines;
+    }
+
+    private static function formatFieldLabel(string $field): string
+    {
+        $special = [
+            'vat' => 'VAT',
+            'eori' => 'EORI',
+            'id' => 'ID',
+            'ids' => '',
+            'iban' => 'IBAN',
+            'swift' => 'SWIFT',
+            'url' => 'URL',
+        ];
+
+        $parts = array_filter(explode('.', trim($field)));
+        $formattedParts = [];
+
+        foreach ($parts as $part) {
+            $spaced = preg_replace('/([a-z])([A-Z])/', '$1 $2', str_replace('_', ' ', $part));
+            $spaced = preg_replace('/([a-zA-Z])(\d+)/', '$1 $2', $spaced);
+            $words = preg_split('/\s+/', trim($spaced));
+            $outWords = [];
+            foreach ($words as $w) {
+                $lower = strtolower($w);
+                if (array_key_exists($lower, $special)) {
+                    if ($special[$lower] !== '') {
+                        $outWords[] = $special[$lower];
+                    }
+                } else {
+                    $outWords[] = ucfirst($lower);
+                }
+            }
+            $label = trim(implode(' ', $outWords));
+            if ($label !== '') {
+                $formattedParts[] = $label;
+            }
+        }
+
+        return implode(' › ', $formattedParts) ?: $field;
+    }
+
+    private static function formatHistoryValue($val): string
+    {
+        if ($val === null) {
+            return '';
+        }
+        if (is_bool($val)) {
+            return $val ? 'Yes' : 'No';
+        }
+        if (is_array($val)) {
+            return implode(', ', array_map('strval', $val));
+        }
+        $str = preg_replace('/\s+/', ' ', trim((string) $val));
+        if (mb_strlen($str) > 120) {
+            return mb_substr($str, 0, 117) . '...';
+        }
+        return $str;
+    }
 }

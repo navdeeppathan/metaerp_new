@@ -121,8 +121,12 @@
                                 <div class="text-xs font-bold text-slate-900 tracking-wide uppercase">
                                     {{ $act->action ?? 'UPDATED' }}
                                 </div>
-                                @if(!empty($act->history))
-                                    <div class="text-xs text-slate-500 mt-1 whitespace-pre-wrap">{{ $act->history }}</div>
+                                @if(!empty($act->readable_history))
+                                    <ul class="text-xs text-slate-600 mt-1 space-y-0.5 break-words">
+                                        @foreach($act->readable_history as $line)
+                                            <li>{{ $line }}</li>
+                                        @endforeach
+                                    </ul>
                                 @endif
                             </div>
                         </div>
