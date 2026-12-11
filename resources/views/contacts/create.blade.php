@@ -512,6 +512,62 @@
                     </label>
                     <span class="material-icons-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">arrow_drop_down</span>
                 </div>
+
+                <!-- Activities Section -->
+                @if($contact->exists)
+                    <div class="mt-8 pt-6 border-t border-slate-200">
+                        <div class="flex items-center gap-2 mb-6">
+                            <span class="material-icons-outlined text-slate-700 text-xl">assignment</span>
+                            <h3 class="font-bold text-slate-900 text-base">Activities</h3>
+                        </div>
+
+                        @if(isset($activities) && $activities->count() > 0)
+                            <div class="relative pl-2 max-h-96 overflow-y-auto pr-3 custom-scrollbar">
+                                <div class="space-y-6">
+                                    @foreach($activities as $act)
+                                        @php
+                                            $dt = $act->date_time ?? $act->dateTime;
+                                            $userName = $act->user?->displayName ?? $act->user?->name ?? 'System';
+                                        @endphp
+                                        <div class="flex items-start gap-6 relative">
+                                            <div class="w-24 text-right shrink-0 pt-0.5">
+                                                <div class="text-xs font-mono text-slate-500 leading-tight">
+                                                    {{ $dt ? \Carbon\Carbon::parse($dt)->format('d M y') : '' }}
+                                                </div>
+                                                <div class="text-xs font-mono text-slate-500 leading-tight">
+                                                    {{ $dt ? \Carbon\Carbon::parse($dt)->format('H:i:s') : '' }}
+                                                </div>
+                                            </div>
+
+                                            <div class="flex flex-col items-center shrink-0 w-12 relative z-10">
+                                                @if(!empty($act->user?->photo_url))
+                                                    <img src="{{ $act->user->photo_url }}" alt="{{ $userName }}" class="w-9 h-9 rounded-full object-cover border-2 border-white shadow-xs">
+                                                @else
+                                                    <div class="w-9 h-9 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center border-2 border-white shadow-xs">
+                                                        <span class="material-icons text-base">person</span>
+                                                    </div>
+                                                @endif
+                                                <span class="text-[11px] font-semibold text-slate-700 mt-1 text-center leading-tight">{{ $userName }}</span>
+                                                @if(!$loop->last)
+                                                    <div class="w-0.5 h-6 bg-slate-200 mt-1"></div>
+                                                @endif
+                                            </div>
+
+                                            <div class="flex-1 min-w-0 pt-1.5">
+                                                <div class="text-xs font-bold text-slate-900 tracking-wide uppercase">
+                                                    {{ $act->action ?? 'UPDATED' }}
+                                                </div>
+                                                @if(!empty($act->history))
+                                                    <div class="text-xs text-slate-500 mt-1 whitespace-pre-wrap">{{ $act->history }}</div>
+                                                @endif
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endif
+                    </div>
+                @endif
             </div>
 
             <!-- TAB 2: ADDRESSES (Images 4 & 5) -->

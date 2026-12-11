@@ -9,9 +9,11 @@ use App\Models\Contact;
 use App\Models\Country;
 use App\Models\Currency;
 use App\Models\Language;
+use App\Models\Log;
 use App\Models\Product;
 use App\Models\Representative;
 use App\Models\Type;
+use App\Services\AuditLogService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -72,8 +74,13 @@ class WebContactController extends Controller
         $types = Type::orderBy('id')->get();
         $languages = Language::orderBy('id')->get();
         $allowedCompanyIds = $this->getAllowedContactCompanyIds($companies);
+        $activities = Log::with('user')
+            ->where('module', 'CONTACT')
+            ->where('data_id', $contact->id)
+            ->orderByDesc('date_time')
+            ->get();
 
-        return view('contacts.create', compact('contact', 'companies', 'countries', 'products', 'types', 'languages', 'allowedCompanyIds'));
+        return view('contacts.create', compact('contact', 'companies', 'countries', 'products', 'types', 'languages', 'allowedCompanyIds', 'activities'));
     }
 
     public function show($id)
@@ -85,8 +92,13 @@ class WebContactController extends Controller
         $types = Type::orderBy('id')->get();
         $languages = Language::orderBy('id')->get();
         $allowedCompanyIds = $this->getAllowedContactCompanyIds($companies);
+        $activities = Log::with('user')
+            ->where('module', 'CONTACT')
+            ->where('data_id', $contact->id)
+            ->orderByDesc('date_time')
+            ->get();
 
-        return view('contacts.create', compact('contact', 'companies', 'countries', 'products', 'types', 'languages', 'allowedCompanyIds'));
+        return view('contacts.create', compact('contact', 'companies', 'countries', 'products', 'types', 'languages', 'allowedCompanyIds', 'activities'));
     }
 
     public function store(Request $request)
@@ -142,6 +154,7 @@ class WebContactController extends Controller
         }
         $this->syncContactAddresses($request, $contact);
         $this->syncContactBankAccounts($request, $contact);
+        app(AuditLogService::class)->register('CONTACT', $contact->id, 'CREATED');
 
         return redirect()->route('contacts.index')->with('success', 'Contact data have been saved');
     }
@@ -201,6 +214,7 @@ class WebContactController extends Controller
         }
         $this->syncContactAddresses($request, $contact);
         $this->syncContactBankAccounts($request, $contact);
+        app(AuditLogService::class)->register('CONTACT', $contact->id, 'UPDATED');
 
         return redirect()->route('contacts.index')->with('success', 'Contact data have been updated');
     }
